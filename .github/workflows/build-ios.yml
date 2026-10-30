@@ -18,7 +18,7 @@ permissions:
 jobs:
   verify:
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Toolchain versions
@@ -81,5 +81,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: compiler-logs
-          path: '*-build.log'
+          path: |
+            *-build.log
+            artifacts/screenshots/
           if-no-files-found: ignore

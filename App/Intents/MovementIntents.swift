@@ -29,7 +29,7 @@ struct FinanceAccountQuery: EntityQuery {
     @MainActor
     private func available() throws -> [FinanceAccountEntity] {
         let model = AppModel.shared
-        guard model.loadFailure == nil else { throw AppStorageError.unavailable }
+        guard model.user != nil, model.isReady, !model.passwordRecovery, model.loadFailure == nil else { throw AppStorageError.unavailable }
         return model.ledger.accounts.filter { !$0.isArchived }.map {
             FinanceAccountEntity(id: $0.id, name: $0.name)
         }
@@ -60,7 +60,7 @@ struct AddFinanceMovementIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let model = AppModel.shared
-        guard model.loadFailure == nil else { throw AppStorageError.unavailable }
+        guard model.user != nil, model.isReady, !model.passwordRecovery, model.loadFailure == nil else { throw AppStorageError.unavailable }
         let cents = try Money.parse(amount)
         let entryKind: EntryKind = kind == .income ? .income : .expense
         guard model.ledger.accounts.contains(where: { $0.id == account.id && !$0.isArchived }) else {
@@ -87,7 +87,9 @@ struct OpenNewExpenseIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppModel.shared.quickAddRequested = true
+        let model = AppModel.shared
+        guard model.user != nil, model.isReady, !model.passwordRecovery else { throw AppStorageError.unavailable }
+        model.quickAddRequested = true
         return .result()
     }
 }

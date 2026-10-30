@@ -39,6 +39,8 @@ actor FakeSnapshotRemote: SnapshotRemote {
     }
 }
 
+private struct SavedConflict: Decodable { var localDocument: LedgerDocument; var remote: RemoteSnapshot }
+
 @MainActor
 final class FinanceSyncTests: XCTestCase {
     var folder: URL!
@@ -142,10 +144,19 @@ final class FinanceSyncTests: XCTestCase {
         await session.synchronize()
         XCTAssertEqual(session.status, .conflict); XCTAssertEqual(session.ledger?.accounts.first?.name, "Local")
         XCTAssertEqual(session.conflictRemote?.document.ledger.accounts.first?.name, "Remoto")
+        let originalLocal = try LedgerDocument(data: session.backupData())
+        let originalRemote = try XCTUnwrap(session.conflictRemote)
         let reopened = UserLedgerSession(baseDirectory: folder, remote: remote)
         try reopened.activate(userID: user)
         XCTAssertEqual(reopened.status, .conflict)
         try await reopened.resolveConflict(useLocal: false)
+        let archiveFolder = folder.appendingPathComponent("Users").appendingPathComponent(user.uuidString).appendingPathComponent("Conflicts")
+        let archives = try FileManager.default.contentsOfDirectory(at: archiveFolder, includingPropertiesForKeys: nil)
+        XCTAssertEqual(archives.count, 1)
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let archived = try decoder.decode(SavedConflict.self, from: Data(contentsOf: XCTUnwrap(archives.first)))
+        XCTAssertEqual(archived.localDocument, originalLocal)
+        XCTAssertEqual(archived.remote.document, originalRemote.document)
         XCTAssertEqual(reopened.ledger?.accounts.first?.name, "Remoto"); XCTAssertFalse(reopened.isDirty)
     }
     func testExplicitLocalConflictChoiceUsesLatestServerRevision() async throws {

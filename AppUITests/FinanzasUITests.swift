@@ -1,9 +1,30 @@
 import XCTest
 
 final class FinanzasUITests: XCTestCase {
-    func testFirstAccountExpenseIncomeAndSummary() throws {
+    private func launchFixture() -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-UITesting"]
+        app.launchEnvironment["FINANZAS_UI_TESTING"] = "1"
         app.launch()
+        return app
+    }
+
+    private func signIn(_ app: XCUIApplication, email: String = "test-a@example.invalid") {
+        let emailField = app.textFields["authEmail"]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 15))
+        emailField.tap(); emailField.typeText(email)
+        let password = app.secureTextFields["authPassword"]
+        password.tap(); password.typeText("UITest-password-123")
+        app.buttons["authSubmit"].tap()
+        XCTAssertTrue(app.buttons["addMovement"].waitForExistence(timeout: 15))
+    }
+
+    func testFirstAccountExpenseIncomeAndSummary() throws {
+        let app = launchFixture()
+        XCTAssertFalse(app.buttons["addMovement"].exists, "No financial screens before sign-in")
+        let login = XCTAttachment(screenshot: app.screenshot())
+        login.name = "Acceso-iPhone"; login.lifetime = .keepAlways; self.add(login)
+        signIn(app)
         XCTAssertTrue(app.buttons["createAccount"].waitForExistence(timeout: 15))
         app.buttons["createAccount"].tap()
         let name = app.textFields["accountName"]
@@ -45,5 +66,35 @@ final class FinanzasUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["monthlyIncome"].label.contains("50,00"))
         let summary = XCTAttachment(screenshot: app.screenshot())
         summary.name = "Resumen-iPhone"; summary.lifetime = .keepAlways; self.add(summary)
+    }
+
+    func testSwitchingUsersKeepsFinancialDataPrivate() throws {
+        let app = launchFixture()
+        signIn(app)
+        app.buttons["createAccount"].tap()
+        let name = app.textFields["accountName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText("Cuenta privada de A")
+        let balance = app.textFields["openingBalance"]
+        balance.tap(); balance.typeText("1234")
+        app.buttons["saveAccount"].tap()
+        XCTAssertTrue(app.staticTexts["netWorthValue"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["netWorthValue"].label.contains("1234"))
+
+        app.buttons["Ajustes"].tap()
+        let logout = app.buttons["signOutButton"]
+        XCTAssertTrue(logout.waitForExistence(timeout: 5))
+        if !logout.isHittable { app.swipeUp() }
+        logout.tap()
+        let preserve = app.buttons["preservePendingSignOut"]
+        if preserve.waitForExistence(timeout: 2) { preserve.tap() }
+        XCTAssertTrue(app.textFields["authEmail"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["netWorthValue"].exists)
+        signIn(app, email: "test-b@example.invalid")
+        XCTAssertTrue(app.buttons["createAccount"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Cuenta privada de A"].exists)
+        XCTAssertTrue(app.staticTexts["netWorthValue"].label.contains("0,00"))
+        let isolated = XCTAttachment(screenshot: app.screenshot())
+        isolated.name = "Usuario-B-aislado"; isolated.lifetime = .keepAlways; self.add(isolated)
     }
 }

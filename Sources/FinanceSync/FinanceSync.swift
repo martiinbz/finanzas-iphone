@@ -83,7 +83,7 @@ private struct UserEnvelope: Codable {
               generation >= 0, generation < Int64.max, acknowledgedGeneration >= 0, acknowledgedGeneration <= generation else { throw CloudSyncError.invalid("El estado local no es válido para este usuario.") }
         _ = try document.data()
         if let date = confirmedAt { guard date.timeIntervalSince1970.isFinite, abs(date.timeIntervalSince1970) <= 100_000_000_000 else { throw CloudSyncError.invalid("Fecha local de sincronización inválida.") } }
-        if remoteRevision > 0 && confirmedAt == nil { throw CloudSyncError.invalid("Falta la confirmación del servidor en la copia local.") }
+        if remoteRevision > 0 && confirmedAt == nil && !isDirty { throw CloudSyncError.invalid("Falta la confirmación del servidor en la copia local.") }
         if let pending {
             _ = try pending.document.data()
             guard pending.generation > acknowledgedGeneration, pending.generation <= generation, pending.expectedRevision == remoteRevision else { throw CloudSyncError.invalid("El envío pendiente local no es válido.") }
@@ -92,6 +92,14 @@ private struct UserEnvelope: Codable {
     }
 }
 private struct LegacyOwner: Codable { var userID: UUID }
+private struct ConflictArchive: Codable {
+    var version = 1
+    var userID: UUID
+    var localDocument: LedgerDocument
+    var remote: RemoteSnapshot
+    var resolvedAt: Date
+    var choseLocal: Bool
+}
 
 /// One instance is shared by the authenticated UI and its App Intents.
 /// Local edits and their sync metadata are always written as one atomic envelope.
@@ -110,11 +118,12 @@ public final class UserLedgerSession {
     private var envelope: UserEnvelope?
     private var epoch = UUID()
     private var inFlightEpoch: UUID?
+    private var cacheLoadFailed = false
     public init(baseDirectory: URL, remote: any SnapshotRemote) { self.baseDirectory = baseDirectory; self.remote = remote }
 
     public func activate(userID newUser: UUID) throws {
         if userID != nil && userID != newUser && isDirty { throw CloudSyncError.pendingChanges }
-        epoch = UUID(); inFlightEpoch = nil; envelope = nil; userID = newUser; status = .loading
+        epoch = UUID(); inFlightEpoch = nil; cacheLoadFailed = false; envelope = nil; userID = newUser; status = .loading
         do {
             let url = stateURL(newUser)
             if FileManager.default.fileExists(atPath: url.path) {
@@ -126,11 +135,11 @@ public final class UserLedgerSession {
                 status = state.conflict != nil ? .conflict : (state.isDirty ? .pending : .offline)
             }
             onChange?()
-        } catch { status = .error(error.localizedDescription); onChange?(); throw error }
+        } catch { cacheLoadFailed = true; status = .error(error.localizedDescription); onChange?(); throw error }
     }
     public func deactivate(allowPending: Bool = false) throws {
         if isDirty && !allowPending { throw CloudSyncError.pendingChanges }
-        epoch = UUID(); inFlightEpoch = nil; envelope = nil; userID = nil; status = .signedOut; onChange?()
+        epoch = UUID(); inFlightEpoch = nil; cacheLoadFailed = false; envelope = nil; userID = nil; status = .signedOut; onChange?()
     }
     public func commit(_ mutation: (inout Ledger) throws -> Void) throws {
         guard let userID else { throw CloudSyncError.noActiveUser }
@@ -155,7 +164,7 @@ public final class UserLedgerSession {
 
     /// Performs at most one upload; edits made during that upload remain pending.
     public func synchronize() async {
-        guard let owner = userID else { return }
+        guard let owner = userID, !cacheLoadFailed else { return }
         let ticket = epoch
         guard inFlightEpoch != ticket else { return }
         if envelope?.conflict != nil { status = .conflict; onChange?(); return }
@@ -196,6 +205,7 @@ public final class UserLedgerSession {
         guard let owner = userID else { throw CloudSyncError.noActiveUser }
         guard var candidate = envelope, let conflict = candidate.conflict else { throw CloudSyncError.conflictRequiresResolution }
         let snapshot = try conflict.validated()
+        try archiveConflict(local: candidate.document, remote: snapshot, owner: owner, choseLocal: useLocal)
         candidate.pending = nil; candidate.conflict = nil; candidate.remoteRevision = snapshot.revision
         if useLocal {
             if candidate.generation <= candidate.acknowledgedGeneration { candidate.generation = try increment(candidate.generation) }
@@ -236,6 +246,15 @@ public final class UserLedgerSession {
         guard var candidate = envelope else { throw CloudSyncError.notReady }
         candidate.conflict = snapshot; candidate.pending = nil
         try persist(candidate, owner: owner); publish(candidate)
+    }
+    private func archiveConflict(local: LedgerDocument, remote snapshot: RemoteSnapshot, owner: UUID, choseLocal: Bool) throws {
+        let archive = ConflictArchive(userID: owner, localDocument: local, remote: snapshot, resolvedAt: Date(), choseLocal: choseLocal)
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601; encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(archive)
+        guard data.count <= 100_000_000 else { throw CloudSyncError.invalid("Las copias del conflicto superan el tamaño permitido.") }
+        let folder = stateURL(owner).deletingLastPathComponent().appendingPathComponent("Conflicts", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: folder.appendingPathComponent(UUID().uuidString + ".json"), options: .atomic)
     }
     private func active(_ owner: UUID, _ ticket: UUID) -> Bool { owner == userID && ticket == epoch }
     private func increment(_ generation: Int64) throws -> Int64 {
@@ -292,3 +311,4 @@ public final class UserLedgerSession {
         try persist(candidate, owner: owner); publish(candidate)
     }
 }
+

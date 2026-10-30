@@ -21,9 +21,30 @@ struct SettingsView: View {
     @State private var confirmImport = false
     @State private var failure: String?
     @State private var restored = false
+    @State private var confirmLogout = false
+    @State private var confirmMigration = false
+    @State private var loggingOut = false
     var body: some View {
         NavigationStack {
             List {
+                Section("Tu cuenta") {
+                    Text(model.user?.email ?? "").textSelection(.enabled)
+                    LabeledContent("Estado", value: model.syncDescription)
+                    if let date = model.confirmedAt {
+                        LabeledContent("Último guardado en el servidor") { Text(date, format: .dateTime.day().month().year().hour().minute()) }
+                    } else { Text("Todavía no hay un guardado confirmado en el servidor.").font(.caption).foregroundStyle(.secondary) }
+                    Button("Sincronizar ahora", systemImage: "arrow.triangle.2.circlepath") { Task { await model.synchronize() } }
+                    Text("Los cambios pendientes solo están en este dispositivo. Comprueba el estado antes de desinstalar la app.").font(.caption).foregroundStyle(.secondary)
+                    Button("Cerrar sesión", role: .destructive) {
+                        if model.isDirty { confirmLogout = true } else { logout(allowPending: false) }
+                    }.disabled(loggingOut).accessibilityIdentifier("signOutButton")
+                }
+                if model.legacyAvailable {
+                    Section("Libro de la versión local") {
+                        Text("Hay un libro de la versión anterior en este dispositivo. Puedes asociarlo a esta cuenta de forma explícita.").font(.subheadline)
+                        Button("Importar libro local anterior") { confirmMigration = true }
+                    }
+                }
                 Section("Datos y copias de seguridad") {
                     Button("Exportar copia completa JSON", systemImage: "square.and.arrow.up") { export(csv: false) }.disabled(model.loadFailure != nil)
                     Button("Exportar movimientos CSV", systemImage: "tablecells") { export(csv: true) }.disabled(model.loadFailure != nil)
@@ -37,10 +58,20 @@ struct SettingsView: View {
                     Text("Wallet · Experimental").font(.headline)
                     Text("Si tu iPhone ofrece una automatización de transacción de Wallet, comprueba qué campos entrega antes de conectarla a la acción. Wallet no proporciona aquí un historial bancario ni garantiza el importe. Revisa cada registro y evita ejecutar dos automatizaciones para el mismo pago.").font(.subheadline).foregroundStyle(.secondary)
                 }
-                Section("Privacidad") { Text("Datos locales en tu iPhone. Sin cuenta, publicidad ni conexión bancaria. Las copias exportadas contienen tus datos financieros: guárdalas en un lugar privado.").font(.subheadline) }
+                Section("Privacidad") { Text("Tu libro se conserva en este iPhone y se sincroniza con el servidor bajo tu cuenta. No se comparte con otros usuarios. El servicio puede procesar su contenido: no es cifrado de extremo a extremo. Sin publicidad, seguimiento ni conexión bancaria. Las copias exportadas contienen tus datos financieros; guárdalas en un lugar privado.").font(.subheadline) }
                 if let failure { Section { Text(failure).foregroundStyle(.red) } }
             }.navigationTitle("Ajustes")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Cerrar") { dismiss() } } }
+            .confirmationDialog("¿Cerrar sesión con cambios pendientes?", isPresented: $confirmLogout, titleVisibility: .visible) {
+                Button("Conservar pendientes aquí y cerrar sesión", role: .destructive) { logout(allowPending: true) }.accessibilityIdentifier("preservePendingSignOut")
+                Button("Cancelar", role: .cancel) {}
+            } message: { Text("Los cambios pendientes seguirán en este dispositivo para esta cuenta. Se pueden perder si desinstalas la app. Cancela y pulsa Sincronizar ahora si quieres guardarlos primero en el servidor.") }
+            .confirmationDialog("¿Importar el libro local a esta cuenta?", isPresented: $confirmMigration, titleVisibility: .visible) {
+                Button("Importar y reemplazar libro de la cuenta", role: .destructive) {
+                    do { try model.importLegacy(); failure = nil } catch { failure = error.localizedDescription }
+                }
+                Button("Cancelar", role: .cancel) {}
+            } message: { Text("Cuenta: \(model.user?.email ?? ""). Se reemplazará el libro actual de esta cuenta, incluido el remoto al sincronizar. No se mezclarán los datos. Exporta antes una copia de la cuenta si tiene movimientos. El archivo local original se conserva y queda asociado a este usuario.") }
             .fileExporter(isPresented: $exporting, document: document, contentType: exportType, defaultFilename: exportType == .json ? "Finanzas-copia" : "Finanzas-movimientos") { result in
                 if case .failure(let error) = result { failure = error.localizedDescription }
             }
@@ -69,6 +100,13 @@ struct SettingsView: View {
                 }
             } message: { Text("La copia ha superado la validación. Todos los datos actuales se reemplazarán. Asegúrate de haber exportado antes tu copia de seguridad.") }
             .alert("Copia restaurada", isPresented: $restored) { Button("Aceptar", role: .cancel) {} } message: { Text("Tus cuentas y movimientos ya están disponibles.") }
+        }
+    }
+    private func logout(allowPending: Bool) {
+        loggingOut = true
+        Task {
+            do { try await model.signOut(allowPending: allowPending) } catch { failure = error.localizedDescription }
+            loggingOut = false
         }
     }
     private func export(csv: Bool) {

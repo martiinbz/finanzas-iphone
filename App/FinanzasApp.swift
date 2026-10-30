@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import FinanceCore
+import FinanceSync
 
 @main
 struct FinanzasApp: App {
@@ -26,13 +27,14 @@ struct FinanceRootView: View {
     @State private var today = Date()
     var body: some View {
         Group {
-            if let failure = model.loadFailure {
-                ContentUnavailableView {
-                    Label("No se pueden abrir los datos", systemImage: "externaldrive.badge.exclamationmark")
-                } description: { Text(failure) } actions: {
-                    Button("Volver a intentar") { model.reload() }
-                    Button("Restaurar una copia") { settings = true }
-                }
+            if model.passwordRecovery {
+                PasswordRecoveryView()
+            } else if model.user == nil {
+                AuthenticationView()
+            } else if !model.isReady {
+                CloudLoadingView()
+            } else if model.syncStatus == .conflict {
+                SyncConflictView()
             } else {
                 TabView(selection: $tab) {
                     page("Inicio") { HomeView(today: today) }.tabItem { Label("Inicio", systemImage: "house") }.tag(0)
@@ -41,17 +43,49 @@ struct FinanceRootView: View {
                     page("Resumen") { SummaryView() }.tabItem { Label("Resumen", systemImage: "chart.pie") }.tag(3)
                 }
                 .toolbar(.hidden, for: .tabBar)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if model.syncStatus != .synced {
+                        Button { settings = true } label: {
+                            Label(model.syncDescription, systemImage: "icloud")
+                                .font(.caption).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.vertical, 8)
+                        }.buttonStyle(.plain).background(Color.financeGreen.opacity(0.08)).accessibilityLabel(model.syncDescription + ". Abrir ajustes")
+                    }
+                }
                 .safeAreaInset(edge: .bottom, spacing: 0) { navigationBar }
 
             }
         }
+        .id(model.user?.id)
         .sheet(isPresented: $adding) { MovementEditor().environmentObject(model) }
         .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }
         .alert("No se pudo guardar", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) { Button("Aceptar") { model.errorMessage = nil } } message: { Text(model.errorMessage ?? "") }
-        .onAppear { if model.quickAddRequested { adding = true; model.quickAddRequested = false } }
-        .onOpenURL { url in if url.scheme == "misfinanzas" && url.host == "new-expense" { adding = true } }
-        .onChange(of: model.quickAddRequested) { _, requested in if requested { adding = true; model.quickAddRequested = false } }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { today = Date(); if model.quickAddRequested { adding = true; model.quickAddRequested = false } } }
+        .onAppear { consumeQuickAdd() }
+        .onOpenURL { url in
+            guard url.scheme == "misfinanzas" else { return }
+            if url.host == "auth" {
+                adding = false; settings = false
+                Task { await model.handleAuthURL(url) }
+            } else if url.host == "new-expense", model.user != nil, model.isReady, !model.passwordRecovery, model.syncStatus != .conflict {
+                adding = true
+            }
+        }
+        .onChange(of: model.user?.id) { _, _ in adding = false; settings = false; tab = 0 }
+        .onChange(of: model.passwordRecovery) { _, recovery in if recovery { adding = false; settings = false } }
+        .onChange(of: model.syncStatus) { _, status in if status == .conflict { adding = false; settings = false } }
+        .onChange(of: model.quickAddRequested) { _, _ in consumeQuickAdd() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { today = Date(); consumeQuickAdd() } }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await model.synchronize()
+                do { try await Task.sleep(for: .seconds(30)) } catch { break }
+            }
+        }
+    }
+    private func consumeQuickAdd() {
+        guard model.quickAddRequested else { return }
+        model.quickAddRequested = false
+        if model.user != nil, model.isReady, !model.passwordRecovery, model.syncStatus != .conflict { adding = true }
     }
     private var navigationBar: some View {
         HStack(alignment: .center, spacing: 0) {
