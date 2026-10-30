@@ -17,7 +17,18 @@
 - `.github/workflows/build-ios.yml`: core tests, simulator build, device build and unsigned IPA artifact.
 - `README.md`, `docs/instalacion.md`: actual verification status, cloud build, SideStore and backup guidance.
 
-## Task 1 — Ledger and persistence
+## Execution result — 30 October 2026
+
+- [x] Task 1 implemented; 17 XCTest checks pass, including regression tests observed failing before fixes.
+- [x] Task 2 implemented; all four screens, CRUD, categories, transfer/valuation flows and import/export are present.
+- [x] Task 3 implemented; App Intents metadata compiles, simulator/device builds succeed, first-account/income/expense UI test passes, unsigned IPA packaged and verified locally.
+- [x] Independent specification and quality review; source-level blockers resolved, `git diff --check` clean, screenshots visually inspected.
+- [x] Source retained on feature branch in the private task repository; no App Store publication.
+- [ ] Physical iPhone 14 installation, signature renewal, Atajos and Back Tap validation require the user's device. Wallet remains experimental.
+
+Evidence: `docs/verificacion.md`, CI run `41037891166`, tested source `df4f859`.
+
+## Task 1 — Ledger and persistence (completed)
 
 - [ ] Write XCTest cases before production code for signed expenses and incomes, neutral transfers, backdated edits, fixed-date valuations, archive semantics, integer parsing, month boundaries and import rejection. Example desired behavior:
 
@@ -32,7 +43,7 @@ XCTAssertEqual(ledger.monthSummary(containing: today).expenseCents, 2_000)
 - [ ] Run `swift test` until all real tests pass. Commit only the Task 1 paths.
 - [ ] Review specification compliance, resolve findings, then review code quality and resolve findings.
 
-## Task 2 — Native screens and editing
+## Task 2 — Native screens and editing (completed)
 
 - [ ] Implement the main-actor observable store on top of FinanceCore. Failed writes must leave the previous state intact and show a clear error.
 - [ ] Add the green minimalist shell with Home, Accounts, central Add, Movements and Monthly Summary. Start with an empty onboarding state and actionable account creation. Add has Gasto/Ingreso selection, amount, concept, category, account, date and note.
@@ -42,7 +53,7 @@ XCTAssertEqual(ledger.monthSummary(containing: today).expenseCents, 2_000)
 - [ ] Build with `xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build`. Resolve all compiler errors.
 - [ ] Review specification compliance and code quality before proceeding.
 
-## Task 3 — Shortcuts, build and installation
+## Task 3 — Shortcuts, build and installation (implemented; physical-device checks outstanding)
 
 - [ ] Define the Add Movement AppIntent with positive amount, income/expense type, account, category, concept and optional date. Use the shared storage operations, open the app when needed, and require device authentication. Return a human-readable confirmation and clear validation errors. Avoid two competing writers by using the shared main-actor repository in the app process.
 - [ ] Add AppShortcutsProvider registration and a deep link to open the new-expense form as a fallback for the Back Tap shortcut.
