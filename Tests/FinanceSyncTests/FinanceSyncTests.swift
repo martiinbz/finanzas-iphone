@@ -237,6 +237,8 @@ extension FinanceSyncTests {
         try Data("broken".utf8).write(to: stateURL(user))
         XCTAssertThrowsError(try session.activate(userID: user))
         XCTAssertFalse(session.isReady); XCTAssertNil(session.ledger)
+        await session.synchronize()
+        XCTAssertFalse(session.isReady)
         XCTAssertEqual(try Data(contentsOf: stateURL(user)), Data("broken".utf8))
     }
     func testConcurrentSynchronizeCallsUseOnlyOneUpload() async throws {
@@ -253,3 +255,4 @@ extension FinanceSyncTests {
         XCTAssertFalse(session.isDirty)
     }
 }
+
