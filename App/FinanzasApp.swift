@@ -127,6 +127,12 @@ struct EntryRow: View {
                 Text(entry.concept).foregroundStyle(.primary)
                 Text("\(model.ledger.accounts.first { $0.id == entry.accountID }?.name ?? "Cuenta") · \(entry.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: model.ledger.calendar, timeZone: model.ledger.calendar.timeZone)))").font(.caption).foregroundStyle(.secondary)
                 Text(entry.kind.title + (entry.categoryID.flatMap { id in model.ledger.categories.first { $0.id == id }?.name }.map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.secondary)
+                if entry.kind == .valuation {
+                    HStack(spacing: 4) {
+                        Text("Ajuste de valor:")
+                        CalculatedMoney(result: Result { try model.ledger.valuationAdjustment(entryID: entry.id) })
+                    }.font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
             Text((entry.kind == .expense ? "−" : entry.kind == .income ? "+" : "") + Money.format(entry.amount)).font(.subheadline.weight(.semibold)).foregroundStyle(entry.kind == .income ? Color.financeGreen : Color.primary)

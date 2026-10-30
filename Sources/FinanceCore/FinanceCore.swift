@@ -183,6 +183,19 @@ public struct Ledger: Codable, Equatable {
         while date <= last { result.append(WorthPoint(date: date, value: try computedNetWorth(at: date, calendar: calendar))); guard let next = calendar.date(byAdding: .day, value: 1, to: date), next > date else { break }; date = next }
         return result
     }
+    /// Difference between the closing target and balance including all same-day contributions.
+    public func valuationAdjustment(entryID: UUID) throws -> Int64 {
+        try validate()
+        guard let valuation = entries.first(where: { $0.id == entryID }), valuation.kind == .valuation else {
+            throw FinanceError.invalid("Selecciona una valoración existente.")
+        }
+        var previous = self
+        previous.entries.removeAll { $0.id == entryID }
+        let before = try previous.computedBalance(accountID: valuation.accountID, at: valuation.date, calendar: calendar)
+        let (adjustment, overflow) = valuation.amount.subtractingReportingOverflow(before)
+        guard !overflow else { throw FinanceError.invalid("El ajuste supera el límite de cálculo.") }
+        return adjustment
+    }
     private static func add(_ a: Int64, _ b: Int64) throws -> Int64 { let (value, overflow) = a.addingReportingOverflow(b); guard !overflow else { throw FinanceError.invalid("El saldo supera el límite de cálculo.") }; return value }
 }
 
@@ -244,3 +257,4 @@ public final class FinanceStore {
         return rows.joined(separator: "\r\n") + "\r\n"
     }
 }
+

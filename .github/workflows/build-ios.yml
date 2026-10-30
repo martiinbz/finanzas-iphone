@@ -20,7 +20,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Toolchain versions
         run: |
           swift --version
@@ -70,7 +70,7 @@ jobs:
           printf 'Commit: %s\nIPA sin firmar. Requiere SideStore. Compilado; pendiente de prueba en iPhone.\n' "$GITHUB_SHA" > build-info.txt
       - name: Upload build
         if: ${{ !inputs.core_only }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: Finanzas-iPhone
           path: artifacts/
@@ -78,7 +78,7 @@ jobs:
           retention-days: 14
       - name: Upload compiler logs
         if: ${{ failure() && !inputs.core_only }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: compiler-logs
           path: '*-build.log'
