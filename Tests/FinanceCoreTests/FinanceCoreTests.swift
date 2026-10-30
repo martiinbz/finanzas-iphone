@@ -159,7 +159,8 @@ extension FinanceCoreTests {
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: backup) as? [String: Any])
         var graph = try XCTUnwrap(object["ledger"] as? [String: Any])
         let formatter = ISO8601DateFormatter()
-        graph["entries"] = [["id": UUID().uuidString, "kind": "income", "amount": 1, "accountID": UUID().uuidString, "categoryID": ledger.categories.first { $0.kind == .income }!.id.uuidString, "date": formatter.string(from: day(2)), "concept": "No", "note": ""]]
+        let orphan: [String: Any] = ["id": UUID().uuidString, "kind": "income", "amount": 1, "accountID": UUID().uuidString, "categoryID": ledger.categories.first { $0.kind == .income }!.id.uuidString, "date": formatter.string(from: day(2)), "concept": "No", "note": ""]
+        graph["entries"] = [orphan]
         object["ledger"] = graph
         XCTAssertThrowsError(try store.restore(JSONSerialization.data(withJSONObject: object)))
         XCTAssertEqual(store.ledger, ledger)
@@ -211,7 +212,7 @@ extension FinanceCoreTests {
         let (original, bank, _) = try fixture()
         try store.transaction { $0 = original }
         let categoryID = original.categories.first { $0.kind == .income }!.id
-        let entries = (0..<5_000).map { _ in Entry(kind: .income, amount: 1, accountID: bank.id, categoryID: categoryID, date: day(2), concept: "Entrada", note: String(repeating: "x", count: 5_000)) }
+        let entries: [Entry] = (0..<5_000).map { _ in Entry(kind: .income, amount: 1, accountID: bank.id, categoryID: categoryID, date: day(2), concept: "Entrada", note: String(repeating: "x", count: 5_000)) }
         XCTAssertThrowsError(try store.transaction { $0.entries = entries })
         XCTAssertEqual(store.ledger, original)
         XCTAssertEqual(try FinanceStore(url: url).ledger, original)
@@ -224,3 +225,4 @@ extension FinanceCoreTests {
         XCTAssertThrowsError(try ledger.summary(month: day(2)))
     }
 }
+
