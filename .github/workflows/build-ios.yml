@@ -7,6 +7,10 @@ on:
         description: Run only the portable calculation tests
         type: boolean
         default: false
+      run_ui_tests:
+        description: Run the first-account, expense and income iPhone simulator test
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -38,6 +42,19 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee device-build.log
+      - name: Test first account, income and expense on iPhone
+        if: ${{ !inputs.core_only && inputs.run_ui_tests }}
+        run: |
+          set -o pipefail
+          SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(v["udid"] for k,items in d["devices"].items() if "iOS" in k for v in items if "iPhone" in v["name"]))')
+          xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath build/simulator -resultBundlePath build/UITests.xcresult CODE_SIGNING_ALLOWED=NO test 2>&1 | tee ui-build.log
+      - name: Export simulator screenshots
+        if: ${{ always() && !inputs.core_only && inputs.run_ui_tests }}
+        run: |
+          if [ -d build/UITests.xcresult ]; then
+            mkdir -p artifacts/screenshots
+            xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path artifacts/screenshots
+          fi
       - name: Package unsigned IPA for SideStore
         if: ${{ !inputs.core_only }}
         run: |

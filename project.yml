@@ -42,6 +42,18 @@ targets:
           - CFBundleURLName: com.martiinbz.finanzas
             CFBundleURLSchemes:
               - misfinanzas
+  FinanzasUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AppUITests
+    dependencies:
+      - target: Finanzas
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.martiinbz.finanzas.uitests
+        TEST_TARGET_NAME: Finanzas
 schemes:
   Finanzas:
     build:
@@ -51,3 +63,7 @@ schemes:
       config: Debug
     archive:
       config: Release
+    test:
+      config: Debug
+      targets:
+        - FinanzasUITests

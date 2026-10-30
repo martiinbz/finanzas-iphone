@@ -1,0 +1,159 @@
+import SwiftUI
+import FinanceCore
+
+@main
+struct FinanzasApp: App {
+    @StateObject private var model = AppModel.shared
+    var body: some Scene {
+        WindowGroup {
+            FinanceRootView()
+                .environmentObject(model)
+                .tint(.financeGreen)
+                .environment(\.locale, Locale(identifier: "es_ES"))
+                .environment(\.calendar, model.ledger.calendar)
+                .environment(\.timeZone, model.ledger.calendar.timeZone)
+        }
+    }
+}
+
+struct FinanceRootView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var tab = 0
+    @State private var adding = false
+    @State private var settings = false
+    @State private var today = Date()
+    var body: some View {
+        Group {
+            if let failure = model.loadFailure {
+                ContentUnavailableView {
+                    Label("No se pueden abrir los datos", systemImage: "externaldrive.badge.exclamationmark")
+                } description: { Text(failure) } actions: {
+                    Button("Volver a intentar") { model.reload() }
+                    Button("Restaurar una copia") { settings = true }
+                }
+            } else {
+                TabView(selection: $tab) {
+                    page("Inicio") { HomeView(today: today) }.tabItem { Label("Inicio", systemImage: "house") }.tag(0)
+                    page("Cuentas") { AccountsView(today: today) }.tabItem { Label("Cuentas", systemImage: "creditcard") }.tag(1)
+                    page("Movimientos") { MovementsView() }.tabItem { Label("Movimientos", systemImage: "list.bullet.rectangle") }.tag(2)
+                    page("Resumen") { SummaryView() }.tabItem { Label("Resumen", systemImage: "chart.pie") }.tag(3)
+                }
+                .toolbar(.hidden, for: .tabBar)
+                .safeAreaInset(edge: .bottom, spacing: 0) { navigationBar }
+
+            }
+        }
+        .sheet(isPresented: $adding) { MovementEditor().environmentObject(model) }
+        .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }
+        .alert("No se pudo guardar", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) { Button("Aceptar") { model.errorMessage = nil } } message: { Text(model.errorMessage ?? "") }
+        .onAppear { if model.quickAddRequested { adding = true; model.quickAddRequested = false } }
+        .onOpenURL { url in if url.scheme == "misfinanzas" && url.host == "new-expense" { adding = true } }
+        .onChange(of: model.quickAddRequested) { _, requested in if requested { adding = true; model.quickAddRequested = false } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { today = Date(); if model.quickAddRequested { adding = true; model.quickAddRequested = false } } }
+    }
+    private var navigationBar: some View {
+        HStack(alignment: .center, spacing: 0) {
+            navigationButton("Inicio", icon: "house", index: 0)
+            navigationButton("Cuentas", icon: "creditcard", index: 1)
+            Button { adding = true } label: {
+                Image(systemName: "plus").font(.title2.bold()).foregroundStyle(.white)
+                    .frame(width: 54, height: 54).background(Color.financeGreen.gradient, in: Circle())
+            }
+            .accessibilityLabel("Añadir movimiento").accessibilityIdentifier("addMovement")
+            .frame(minWidth: 60, minHeight: 60)
+            navigationButton("Movimientos", icon: "list.bullet.rectangle", index: 2)
+            navigationButton("Resumen", icon: "chart.pie", index: 3)
+        }
+        .padding(.horizontal, 5).padding(.vertical, 6)
+        .background(.regularMaterial)
+        .overlay(alignment: .top) { Divider() }
+    }
+    private func navigationButton(_ title: String, icon: String, index: Int) -> some View {
+        Button { tab = index } label: {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 20))
+                Text(title).font(.caption2).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(tab == index ? Color.financeGreen : Color.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(title)
+        .accessibilityAddTraits(tab == index ? .isSelected : [])
+    }
+    private func page<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        NavigationStack { content().environmentObject(model).navigationTitle(title).toolbar(.hidden, for: .tabBar).toolbar { ToolbarItem(placement: .topBarTrailing) { Button { settings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Ajustes") } } }
+    }
+}
+
+extension AccountType {
+    var title: String { switch self { case .bank: "Banco"; case .cash: "Efectivo"; case .investment: "Inversión" } }
+    var icon: String { switch self { case .bank: "building.columns"; case .cash: "banknote"; case .investment: "chart.line.uptrend.xyaxis" } }
+}
+extension EntryKind {
+    var title: String { switch self { case .income: "Ingreso"; case .expense: "Gasto"; case .transfer: "Transferencia"; case .valuation: "Valoración" } }
+    var icon: String { switch self { case .income: "arrow.down.left"; case .expense: "arrow.up.right"; case .transfer: "arrow.left.arrow.right"; case .valuation: "chart.line.uptrend.xyaxis" } }
+}
+func inputMoney(_ cents: Int64) -> String {
+    let magnitude = abs(cents)
+    return "\(cents < 0 ? "-" : "")\(magnitude / 100),\(String(format: "%02lld", magnitude % 100))"
+}
+func signedMoney(_ text: String) throws -> Int64 {
+    let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let negative = s.hasPrefix("-")
+    let unsigned = negative ? String(s.dropFirst()) : s
+    if ["0", "0,0", "0,00", "0.0", "0.00"].contains(unsigned) { return 0 }
+    let amount = try Money.parse(unsigned)
+    return negative ? -amount : amount
+}
+struct CalculatedMoney: View {
+    let result: Result<Int64, Error>
+    var identifier = ""
+    var body: some View {
+        switch result {
+        case .success(let value): Text(Money.format(value)).accessibilityIdentifier(identifier)
+        case .failure(let error): VStack(alignment: .leading) { Text("No disponible"); Text(error.localizedDescription).font(.caption) }.foregroundStyle(.red)
+        }
+    }
+}
+struct EntryRow: View {
+    @EnvironmentObject private var model: AppModel
+    let entry: Entry
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: entry.kind.icon).foregroundStyle(entry.kind == .expense ? Color.secondary : Color.financeGreen).frame(width: 32, height: 32).background(Color.financeGreen.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.concept).foregroundStyle(.primary)
+                Text("\(model.ledger.accounts.first { $0.id == entry.accountID }?.name ?? "Cuenta") · \(entry.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: model.ledger.calendar, timeZone: model.ledger.calendar.timeZone)))").font(.caption).foregroundStyle(.secondary)
+                Text(entry.kind.title + (entry.categoryID.flatMap { id in model.ledger.categories.first { $0.id == id }?.name }.map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text((entry.kind == .expense ? "−" : entry.kind == .income ? "+" : "") + Money.format(entry.amount)).font(.subheadline.weight(.semibold)).foregroundStyle(entry.kind == .income ? Color.financeGreen : Color.primary)
+        }.padding(.vertical, 5)
+    }
+}
+struct MonthPicker: View {
+    @Environment(\.calendar) private var calendar
+    @Binding var month: Date
+    var body: some View {
+        HStack {
+            Button { move(-1) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Mes anterior")
+            Spacer()
+            Text(month.formatted(monthStyle)).font(.headline)
+            Spacer()
+            Button { move(1) } label: { Image(systemName: "chevron.right") }.accessibilityLabel("Mes siguiente")
+        }
+    }
+    private var monthStyle: Date.FormatStyle {
+        var style = Date.FormatStyle().month(.wide).year()
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return style
+    }
+    private func move(_ delta: Int) { if let value = calendar.date(byAdding: .month, value: delta, to: month) { month = value } }
+}
+
+extension Color {
+    static let financeGreen = Color(red: 22.0 / 255, green: 92.0 / 255, blue: 64.0 / 255)
+}

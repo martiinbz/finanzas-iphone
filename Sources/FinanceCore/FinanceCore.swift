@@ -70,11 +70,29 @@ public struct WorthPoint: Equatable, Identifiable { public var date: Date; publi
 
 public struct Ledger: Codable, Equatable {
     public var accounts: [Account]; public var categories: [Category]; public var entries: [Entry]
-    public init(accounts: [Account] = [], categories: [Category] = Category.defaults, entries: [Entry] = []) { self.accounts = accounts; self.categories = categories; self.entries = entries }
-    public func validate(calendar: Calendar = .current) throws {
+    public private(set) var timeZoneIdentifier: String
+    public var calendar: Calendar {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)!
+        return value
+    }
+    public init(accounts: [Account] = [], categories: [Category] = Category.defaults, entries: [Entry] = [], timeZoneIdentifier: String = TimeZone.current.identifier) {
+        self.accounts = accounts; self.categories = categories; self.entries = entries; self.timeZoneIdentifier = timeZoneIdentifier
+    }
+    private enum CodingKeys: String, CodingKey { case accounts, categories, entries, timeZoneIdentifier }
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        accounts = try container.decode([Account].self, forKey: .accounts)
+        categories = try container.decode([Category].self, forKey: .categories)
+        entries = try container.decode([Entry].self, forKey: .entries)
+        timeZoneIdentifier = try container.decodeIfPresent(String.self, forKey: .timeZoneIdentifier) ?? "GMT"
+    }
+    public func validate(calendar requestedCalendar: Calendar? = nil) throws {
+        let calendar = requestedCalendar ?? self.calendar
         func require(_ condition: Bool, _ message: String) throws { if !condition { throw FinanceError.invalid(message) } }
         func textOK(_ s: String, limit: Int) -> Bool { !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && s.count <= limit }
         func dateOK(_ d: Date) -> Bool { d.timeIntervalSince1970.isFinite && abs(d.timeIntervalSince1970) <= 100_000_000_000 }
+        try require(TimeZone(identifier: timeZoneIdentifier) != nil, "La zona horaria de la copia no es válida.")
         try require(accounts.count <= 10_000 && categories.count <= 10_000 && entries.count <= 100_000, "La copia supera el número de registros permitido.")
         try require(Set(accounts.map(\.id)).count == accounts.count && Set(categories.map(\.id)).count == categories.count && Set(entries.map(\.id)).count == entries.count, "Hay identificadores duplicados.")
         let accountMap = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0) }); let categoryMap = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0) })
@@ -110,7 +128,11 @@ public struct Ledger: Codable, Equatable {
     public mutating func deleteAccount(_ id: UUID) throws { try change { $0.accounts.removeAll { $0.id == id } } }
     public mutating func deleteCategory(_ id: UUID) throws { try change { $0.categories.removeAll { $0.id == id } } }
     /// Valuations close the local calendar day; one valuation per account/day is allowed.
-    public func balance(accountID: UUID, at date: Date = Date(), calendar: Calendar = .current) throws -> Int64 {
+    public func balance(accountID: UUID, at date: Date = Date(), calendar requestedCalendar: Calendar? = nil) throws -> Int64 {
+        try validate()
+        return try computedBalance(accountID: accountID, at: date, calendar: requestedCalendar ?? calendar)
+    }
+    private func computedBalance(accountID: UUID, at date: Date, calendar: Calendar) throws -> Int64 {
         guard let account = accounts.first(where: { $0.id == accountID }) else { throw FinanceError.invalid("Cuenta inexistente.") }
         let day = calendar.startOfDay(for: date)
         guard calendar.startOfDay(for: account.openingDate) <= day else { return 0 }
@@ -132,10 +154,16 @@ public struct Ledger: Codable, Equatable {
         return result
     }
     /// Archived accounts remain part of the owned assets, including historical queries.
-    public func netWorth(at date: Date = Date(), calendar: Calendar = .current) throws -> Int64 {
-        try accounts.reduce(Int64(0)) { try Self.add($0, balance(accountID: $1.id, at: date, calendar: calendar)) }
+    public func netWorth(at date: Date = Date(), calendar requestedCalendar: Calendar? = nil) throws -> Int64 {
+        try validate()
+        return try computedNetWorth(at: date, calendar: requestedCalendar ?? calendar)
     }
-    public func summary(month: Date, calendar: Calendar = .current) throws -> MonthlySummary {
+    private func computedNetWorth(at date: Date, calendar: Calendar) throws -> Int64 {
+        try accounts.reduce(Int64(0)) { try Self.add($0, computedBalance(accountID: $1.id, at: date, calendar: calendar)) }
+    }
+    public func summary(month: Date, calendar requestedCalendar: Calendar? = nil) throws -> MonthlySummary {
+        try validate()
+        let calendar = requestedCalendar ?? self.calendar
         guard let interval = calendar.dateInterval(of: .month, for: month) else { throw FinanceError.invalid("Mes inválido.") }
         var result = MonthlySummary()
         for e in entries where e.date >= interval.start && e.date < interval.end {
@@ -144,13 +172,15 @@ public struct Ledger: Codable, Equatable {
         }
         return result
     }
-    public func history(from start: Date, through end: Date, calendar: Calendar = .current) throws -> [WorthPoint] {
+    public func history(from start: Date, through end: Date, calendar requestedCalendar: Calendar? = nil) throws -> [WorthPoint] {
+        try validate()
+        let calendar = requestedCalendar ?? self.calendar
         guard let first = accounts.map(\.openingDate).min() else { return [] }
         var date = max(calendar.startOfDay(for: start), calendar.startOfDay(for: first)); let last = calendar.startOfDay(for: end)
         guard date <= last else { return [] }
         guard let days = calendar.dateComponents([.day], from: date, to: last).day, days <= 36_600 else { throw FinanceError.invalid("El periodo histórico es demasiado largo.") }
         var result: [WorthPoint] = []
-        while date <= last { result.append(WorthPoint(date: date, value: try netWorth(at: date, calendar: calendar))); guard let next = calendar.date(byAdding: .day, value: 1, to: date), next > date else { break }; date = next }
+        while date <= last { result.append(WorthPoint(date: date, value: try computedNetWorth(at: date, calendar: calendar))); guard let next = calendar.date(byAdding: .day, value: 1, to: date), next > date else { break }; date = next }
         return result
     }
     private static func add(_ a: Int64, _ b: Int64) throws -> Int64 { let (value, overflow) = a.addingReportingOverflow(b); guard !overflow else { throw FinanceError.invalid("El saldo supera el límite de cálculo.") }; return value }
@@ -185,7 +215,9 @@ public final class FinanceStore {
     }
     private static func encode(_ ledger: Ledger) throws -> Data {
         try ledger.validate(); let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601; encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(Backup(version: 1, ledger: ledger))
+        let data = try encoder.encode(Backup(version: 1, ledger: ledger))
+        guard data.count <= 25_000_000 else { throw FinanceError.invalid("La copia supera el tamaño permitido.") }
+        return data
     }
     private static func decode(_ data: Data) throws -> Ledger {
         guard data.count <= 25_000_000 else { throw FinanceError.invalid("La copia supera el tamaño permitido.") }
@@ -202,7 +234,7 @@ public final class FinanceStore {
             let safe = trimmed.first.map { "=+-@".contains($0) } == true || text.first == "\t" || text.first == "\r" ? "'" + text : text
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
-        let formatter = ISO8601DateFormatter(); formatter.formatOptions = [.withFullDate]; formatter.timeZone = .current
+        let formatter = ISO8601DateFormatter(); formatter.formatOptions = [.withFullDate]; formatter.timeZone = ledger.calendar.timeZone
         var rows = [["ID", "Fecha", "Tipo", "Importe EUR", "Cuenta", "Destino", "Categoría", "Concepto", "Nota"].map(cell).joined(separator: ",")]
         for e in ledger.entries.sorted(by: { $0.date == $1.date ? $0.id.uuidString < $1.id.uuidString : $0.date < $1.date }) {
             let magnitude = e.amount < 0 ? -e.amount : e.amount

@@ -213,7 +213,10 @@ extension FinanceCoreTests {
         try store.transaction { $0 = original }
         let categoryID = original.categories.first { $0.kind == .income }!.id
         let entries: [Entry] = (0..<5_000).map { _ in Entry(kind: .income, amount: 1, accountID: bank.id, categoryID: categoryID, date: day(2), concept: "Entrada", note: String(repeating: "x", count: 5_000)) }
-        XCTAssertThrowsError(try store.transaction { $0.entries = entries })
+        var rejected = false
+        do { try store.transaction { $0.entries = entries } } catch { rejected = true }
+        XCTAssertTrue(rejected)
+        guard rejected else { return }
         XCTAssertEqual(store.ledger, original)
         XCTAssertEqual(try FinanceStore(url: url).ledger, original)
     }
@@ -226,3 +229,18 @@ extension FinanceCoreTests {
     }
 }
 
+
+extension FinanceCoreTests {
+    func testValuationAdjustmentSeparatesInvestmentChangeFromContributions() throws {
+        var (ledger, bank, cash) = try fixture()
+        bank.type = .investment; try ledger.upsert(bank)
+        var transfer = Entry(kind: .transfer, amount: 50_00, accountID: cash.id, destinationAccountID: bank.id, date: day(2), concept: "Aportación")
+        try ledger.upsert(transfer)
+        let valuation = Entry(kind: .valuation, amount: 160_00, accountID: bank.id, date: day(3), concept: "Valor")
+        try ledger.upsert(valuation)
+        XCTAssertEqual(try ledger.valuationAdjustment(entryID: valuation.id), 10_00)
+        transfer.amount = 60_00; try ledger.upsert(transfer)
+        XCTAssertEqual(try ledger.valuationAdjustment(entryID: valuation.id), 0)
+        XCTAssertThrowsError(try ledger.valuationAdjustment(entryID: transfer.id))
+    }
+}

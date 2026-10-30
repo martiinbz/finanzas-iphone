@@ -20,7 +20,7 @@ El código se preparará desde Windows. La compilación para dispositivo necesit
 
 ### Inicio
 
-Patrimonio total de todas las cuentas activas, variación del periodo seleccionado, evolución histórica, ingresos y gastos del mes y últimos movimientos. Selector de periodos: un mes, seis meses y un año. Si falta historia, se muestran únicamente las fechas disponibles; nunca se inventan datos anteriores.
+Patrimonio total de todas las cuentas, incluidas las archivadas: archivar solo oculta la cuenta de la operativa habitual y no significa que ese dinero deje de existir. Si hay cuentas archivadas se indica junto al total. Variación del periodo seleccionado, evolución histórica, ingresos y gastos del mes y últimos movimientos. Selector de periodos: un mes, seis meses y un año. Si falta historia, se muestran únicamente las fechas disponibles; nunca se inventan datos anteriores.
 
 ### Cuentas
 
@@ -51,7 +51,8 @@ Ingresos, gastos, balance del mes, reparto de gastos por categorías y comparaci
 - Las valoraciones de inversión distinguen la variación de valor de las aportaciones y retiradas registradas como transferencias.
 - La evolución se calcula por fecha a partir de saldos iniciales, movimientos y valoraciones. Los días sin cambios conservan el último saldo conocido. Editar un movimiento pasado recalcula la historia posterior.
 - El balance mensual es ingresos menos gastos. No representa por sí mismo la variación del patrimonio, que también puede incluir cambios de valoración.
-- Se utiliza la zona horaria del dispositivo para los límites de día y mes. No se permiten importes vacíos, cero, negativos ni fechas anteriores al inicio de la cuenta.
+- Se conserva la zona horaria del libro al crearlo para interpretar las fechas de operación y sus valoraciones de forma estable durante viajes o cambios de zona del dispositivo. Las copias conservan esa zona. Los informes pueden consultar un calendario explícito sin cambiar las invariantes de los registros guardados.
+- No se permiten importes vacíos, cero ni negativos en ingresos, gastos o transferencias; los saldos iniciales y valoraciones pueden ser cero o negativos. No se permiten movimientos anteriores al inicio de la cuenta.
 
 ## Datos y privacidad
 
