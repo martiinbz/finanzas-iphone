@@ -51,7 +51,7 @@ struct AddFinanceMovementIntent: AppIntent {
     @Parameter(title: "Fecha") var date: Date?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Registrar \(.$kind) de \(.$amount) en \(.$account): \(.$concept)") {
+        Summary("Registrar \(\.$kind) de \(\.$amount) en \(\.$account): \(\.$concept)") {
             \.$category
             \.$date
         }
