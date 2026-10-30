@@ -8,6 +8,19 @@
 
 **Tech Stack:** Swift, XCTest, Supabase Swift SDK, Keychain, PostgreSQL RLS, GitHub Actions, existing SwiftUI app.
 
+## Execution result
+
+- [x] Sync module, 17 existing financial tests and 15 sync tests: passing.
+- [x] User-owned FINANZAS Supabase project connected; owner-only schema applied and live transactional isolation/CAS checks passed.
+- [x] Keychain/PKCE auth client, per-user native integration, migration, conflict handling and signed-out shortcut guards implemented.
+- [x] Exact callback/recovery URLs configured; email signup and confirmation verified enabled, anonymous sign-in disabled.
+- [x] Simulator and device builds passed; 2 UI acceptance tests passed, including user switching and no access before login.
+- [x] Release IPA integrity/arm64/version verified and Debug-only fixture absent from delivered binary; source and screenshots reviewed.
+- [x] User chose team email for this trial. No external SMTP service or paid plan activated.
+- [ ] Real email receipt, physical iPhone authentication, callback opening and reinstall recovery require the user's phone and account interaction.
+
+Verified source: `bf6b21b`; complete evidence in `docs/verificacion-sincronizacion.md`, CI `41088838389`.
+
 ## Task 1 — Sync core
 
 Files: `Sources/FinanceSync/`, `Tests/FinanceSyncTests/`, public CSV helper in `Sources/FinanceCore/FinanceCore.swift`, package targets in `Package.swift`.

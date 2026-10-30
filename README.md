@@ -1,6 +1,8 @@
 # Finanzas
 
-App nativa de finanzas personales para iPhone, en español y con datos locales. Permite gestionar cuentas bancarias, efectivo e inversiones manualmente; registrar ingresos y gastos desde el botón central; transferir entre cuentas; guardar valoraciones y consultar el patrimonio histórico y el resumen mensual por categorías.
+App nativa de finanzas personales para iPhone, en español, con usuarios privados, datos locales y sincronización con Supabase. Permite gestionar cuentas bancarias, efectivo e inversiones manualmente; registrar ingresos y gastos desde el botón central; transferir entre cuentas; guardar valoraciones y consultar el patrimonio histórico y el resumen mensual por categorías.
+
+La versión 1.1 añade acceso por correo y contraseña, recuperación, cachés separadas por usuario, guardado remoto con revisiones, reintentos y resolución explícita de conflictos. [Uso de usuarios y recuperación](docs/uso-usuarios.md).
 
 ## Uso personal
 
@@ -10,7 +12,9 @@ El registro rápido se integra con Atajos. La automatización de pagos con Walle
 
 ## Desarrollo
 
-La lógica portable está en `Sources/FinanceCore`, las pruebas en `Tests/FinanceCoreTests` y las pantallas en `App`. Los importes se guardan en céntimos enteros. La persistencia es un archivo JSON versionado que se sustituye de forma atómica después de validar el conjunto de datos. La zona horaria del libro se conserva para que un viaje no invalide los registros.
+La lógica financiera está en `Sources/FinanceCore`, la sincronización portable en `Sources/FinanceSync` y las pantallas en `App`. Los importes se guardan en céntimos enteros. El libro y sus metadatos de sincronización se escriben juntos en un archivo atómico separado por usuario. La zona horaria del libro se conserva para que un viaje no invalide los registros.
+
+`App/Cloud` integra el SDK oficial de Supabase, con sesión en Keychain, PKCE y transporte autenticado. `supabase/migrations` contiene el esquema aplicado y `supabase/tests` las pruebas de aislamiento con rollback. La configuración de cliente solo contiene la URL y la clave publicable; no hay claves administrativas en la app.
 
 Con Swift instalado:
 
@@ -35,10 +39,12 @@ Puedes sustituir el nombre por uno de los dispositivos que muestre `xcrun simctl
 
 ## Datos y copias
 
-La app comienza vacía. Las copias JSON exportadas contienen todos los datos y pueden restaurarse con confirmación. El CSV permite consultar movimientos en otras herramientas. Los archivos exportados son legibles y deben guardarse en una ubicación privada. Antes de desinstalar o cambiar el método de instalación, exporta una copia completa.
+Cada usuario comienza con su propio libro o descarga el que tenga guardado en Supabase. Los cambios offline se conservan para ese usuario y se reintentan. Las copias JSON exportadas contienen el libro activo y pueden restaurarse con confirmación; el CSV permite consultar movimientos. Antes de desinstalar comprueba que el estado sea Sincronizado y exporta una copia adicional si quieres conservarla.
 
 ## Estado
 
-El estado comprobado de pruebas, compilación, IPA e instalación se documenta en [verificacion.md](docs/verificacion.md). Una compilación satisfactoria no sustituye las comprobaciones de firma, instalación, renovación y Atajos en el iPhone del usuario.
+El estado de la versión 1.1 se documenta en [verificacion-sincronizacion.md](docs/verificacion-sincronizacion.md); la verificación histórica de 1.0 permanece en [verificacion.md](docs/verificacion.md). Una compilación satisfactoria no sustituye la instalación, el registro por correo, la renovación de firma ni Atajos en el iPhone del usuario.
+
+El usuario ha elegido probar primero con el correo de su equipo de Supabase. No se ha conectado SMTP externo: antes de admitir otros correos debe configurarse ese servicio. No se han desactivado la confirmación de correo ni los controles de acceso.
 
 Alcance aprobado y decisiones de cálculo: [especificación](docs/especificacion.md).

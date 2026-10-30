@@ -22,11 +22,15 @@ Con una cuenta gratuita la firma caduca normalmente a los siete días. Renueva t
 
 ## Primer uso
 
-1. Abre Finanzas y crea tu primera cuenta, con nombre, tipo, fecha inicial y saldo.
-2. Añade otras cuentas bancarias, efectivo e inversión. El saldo de inversión es su valoración total manual.
-3. Usa **+ → Gasto / Ingreso** para registrar movimientos con categoría y cuenta.
-4. Usa una transferencia para mover dinero entre cuentas propias. No lo registres como gasto más ingreso.
-5. Si quieres corregir el saldo o actualizar una inversión, registra una valoración en la fecha correspondiente. Se interpreta como el saldo de cierre de ese día, después de sus movimientos. Solo se admite una valoración por cuenta y día; puedes editar la existente.
+1. Abre Finanzas y pulsa **Crear cuenta** en la pantalla de acceso. Para la prueba actual utiliza el correo de tu equipo de Supabase, como acordaste. El registro financiero de otros correos requiere configurar SMTP externo antes de invitar a esas personas.
+2. Verifica el correo e inicia sesión. Abre el enlace en el mismo iPhone; nunca envíes tu contraseña por el chat.
+3. Espera a que se descargue y valide tu libro. Si usabas la versión 1.0, exporta una copia antes de actualizar y utiliza **Ajustes → Importar libro local anterior** para asociar los datos existentes a tu usuario. También puedes restaurar el JSON exportado con confirmación.
+4. Crea tu primera cuenta financiera con nombre, tipo, fecha inicial y saldo; añade las demás cuentas, efectivo e inversiones. La valoración de inversión es su valor total manual.
+5. Usa **+ → Gasto / Ingreso** para registrar movimientos con categoría y cuenta. Usa una transferencia para mover dinero entre cuentas propias, en lugar de gasto más ingreso.
+6. Para corregir un saldo o actualizar una inversión, registra una valoración en la fecha correspondiente. Es el saldo al cierre del día, después de sus movimientos. Solo se admite una por cuenta y día; puedes editarla.
+7. Comprueba **Ajustes → Estado: Sincronizado** y la fecha del último guardado en el servidor antes de desinstalar. Los cambios pendientes todavía no están protegidos frente a la desinstalación.
+
+La [guía de usuarios](uso-usuarios.md) explica cambio de sesión, recuperación, conflictos y migración. Actualiza sobre la app existente con el mismo método de firma; no la borres para actualizar sin conservar antes una copia.
 
 El patrimonio incluye los saldos de cuentas archivadas: archivar retira una cuenta de las opciones habituales, sin fingir que ese dinero ha desaparecido. Si ya no te pertenece ese saldo, registra antes el movimiento o ajuste que corresponda.
 
@@ -50,10 +54,10 @@ Si aparece esa automatización en Atajos, puedes probar a enviar el importe y el
 
 En los ajustes de Finanzas, exporta la **copia completa JSON** a Archivos. Esa copia contiene cuentas, categorías, movimientos, transferencias, valoraciones y la zona horaria del libro. El CSV es para consultar movimientos en una hoja de cálculo; no sustituye la copia completa.
 
-La copia es legible y contiene información financiera. Guárdala en una ubicación que controles. La app no proporciona una cuenta en la nube ni sincronización entre dispositivos.
+La copia es legible y contiene información financiera. Guárdala en una ubicación que controles. Desde la versión 1.1 el libro también se sincroniza bajo tu usuario en Supabase, y puede recuperarse al volver a autenticarte. Cada usuario tiene sus propios datos.
 
-Antes de desinstalar, cambiar de método de instalación o restaurar una copia, exporta una copia completa. La importación valida el archivo y pide confirmación porque **reemplaza** los datos actuales. Si un archivo importado no es válido, se conservan los datos existentes. Si el archivo local estuviera dañado, la recuperación conserva el original en el directorio de la app antes de sustituirlo con una copia válida.
+Antes de desinstalar, cambiar el método de firma o restaurar una copia, exporta una copia completa y comprueba el último guardado confirmado. La importación valida el archivo y pide confirmación porque **reemplaza** el libro del usuario activo y se sincronizará con su cuenta. Si el archivo no es válido, los datos existentes se conservan. Si la caché local estuviera dañada, la app bloquea su reemplazo automático para no perder cambios pendientes; no interpreta ese fallo como un libro vacío.
 
 ## Verificación pendiente en dispositivo
 
-La compilación, las pruebas de cálculos y las pruebas de simulador se registran por separado en `verificacion.md`. Hasta probar el teléfono no se consideran verificadas la firma e instalación con SideStore, la renovación semanal, el gesto de doble toque ni la automatización de Wallet.
+La verificación actual de la versión 1.1 está en `verificacion-sincronizacion.md`; `verificacion.md` conserva los resultados de 1.0. Hasta probar el teléfono no se consideran verificadas la firma e instalación con SideStore, el registro y el correo reales, la recuperación tras reinstalar, la renovación semanal, el doble toque ni Wallet.
