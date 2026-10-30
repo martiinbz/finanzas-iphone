@@ -15,7 +15,9 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("PATRIMONIO TOTAL").font(.caption.weight(.semibold)).tracking(2).foregroundStyle(.secondary)
                     CalculatedMoney(result: Result { try model.ledger.netWorth(at: today) }, identifier: "netWorthValue").font(.largeTitle.bold()).minimumScaleFactor(0.6)
-                    Text("Incluye todas tus cuentas, también las archivadas.").font(.caption).foregroundStyle(.secondary)
+                    if model.ledger.accounts.contains(where: { $0.isArchived }) {
+                        Text("Incluye todas tus cuentas, también las archivadas.").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 if model.ledger.accounts.isEmpty {
                     ContentUnavailableView {

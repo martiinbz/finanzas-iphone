@@ -126,7 +126,7 @@ struct EntryRow: View {
             Image(systemName: entry.kind.icon).foregroundStyle(entry.kind == .expense ? Color.secondary : Color.financeGreen).frame(width: 32, height: 32).background(Color.financeGreen.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 4) {
                 Text(entry.concept).foregroundStyle(.primary)
-                Text("\(model.ledger.accounts.first { $0.id == entry.accountID }?.name ?? "Cuenta") · \(entry.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: model.ledger.calendar, timeZone: model.ledger.calendar.timeZone)))").font(.caption).foregroundStyle(.secondary)
+                Text("\(model.ledger.accounts.first { $0.id == entry.accountID }?.name ?? "Cuenta") · \(entry.date.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: Locale(identifier: "es_ES"), calendar: model.ledger.calendar, timeZone: model.ledger.calendar.timeZone)))").font(.caption).foregroundStyle(.secondary)
                 Text(entry.kind.title + (entry.categoryID.flatMap { id in model.ledger.categories.first { $0.id == id }?.name }.map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.secondary)
                 if entry.kind == .valuation {
                     HStack(spacing: 4) {
@@ -153,7 +153,7 @@ struct MonthPicker: View {
         }
     }
     private var monthStyle: Date.FormatStyle {
-        var style = Date.FormatStyle().month(.wide).year()
+        var style = Date.FormatStyle().locale(Locale(identifier: "es_ES")).month(.wide).year()
         style.calendar = calendar
         style.timeZone = calendar.timeZone
         return style

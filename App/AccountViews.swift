@@ -47,7 +47,7 @@ struct AccountDetail: View {
                     CalculatedMoney(result: Result { try model.ledger.balance(accountID: accountID, at: today) }).font(.title.bold())
                     LabeledContent("Tipo", value: account.type.title)
                     LabeledContent("Saldo inicial", value: Money.format(account.initialBalance))
-                    LabeledContent("Inicio", value: account.openingDate.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: model.ledger.calendar, timeZone: model.ledger.calendar.timeZone)))
+                    LabeledContent("Inicio", value: account.openingDate.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: Locale(identifier: "es_ES"), calendar: model.ledger.calendar, timeZone: model.ledger.calendar.timeZone)))
                 }
                 Section {
                     Button("Editar cuenta") { editing = true }

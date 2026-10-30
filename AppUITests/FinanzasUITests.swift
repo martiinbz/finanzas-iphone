@@ -35,6 +35,12 @@ final class FinanzasUITests: XCTestCase {
         home.name = "Inicio-iPhone"; home.lifetime = .keepAlways; self.add(home)
         app.buttons["Resumen"].tap()
         XCTAssertTrue(app.staticTexts["monthlyExpenses"].waitForExistence(timeout: 5))
+        let monthFormatter = DateFormatter()
+        monthFormatter.locale = Locale(identifier: "es_ES")
+        monthFormatter.dateFormat = "LLLL"
+        let spanishMonth = monthFormatter.string(from: Date())
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[cd] %@", spanishMonth)).firstMatch.exists,
+                      "El selector de mes debe mostrarse en español")
         XCTAssertTrue(app.staticTexts["monthlyExpenses"].label.contains("12,50"))
         XCTAssertTrue(app.staticTexts["monthlyIncome"].label.contains("50,00"))
         let summary = XCTAttachment(screenshot: app.screenshot())
