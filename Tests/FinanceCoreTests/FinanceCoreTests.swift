@@ -106,3 +106,121 @@ final class FinanceCoreTests: XCTestCase {
         XCTAssertTrue(csv.contains("'=SUM(1,2)")); XCTAssertTrue(csv.contains("Dijo \"\"hola\"\""))
     }
 }
+
+extension FinanceCoreTests {
+    func testValuationSupportsZeroAndSignedBalancesWithoutIncome() throws {
+        var (ledger, bank, _) = try fixture()
+        var value = Entry(kind: .valuation, amount: 0, accountID: bank.id, date: day(2), concept: "Cierre")
+        try ledger.upsert(value)
+        XCTAssertEqual(try ledger.balance(accountID: bank.id, at: day(2), calendar: cal), 0)
+        value.amount = -20_00; try ledger.upsert(value)
+        XCTAssertEqual(try ledger.balance(accountID: bank.id, at: day(2), calendar: cal), -20_00)
+        XCTAssertEqual(try ledger.summary(month: day(2), calendar: cal).income, 0)
+        value.id = UUID()
+        XCTAssertThrowsError(try ledger.upsert(value))
+        XCTAssertEqual(ledger.entries.count, 1)
+    }
+    func testAccountChangesAndTransferValidationAreTransactional() throws {
+        var (ledger, bank, cash) = try fixture()
+        let entry = Entry(kind: .transfer, amount: 10, accountID: bank.id, destinationAccountID: cash.id, date: day(2), concept: "Traslado")
+        try ledger.upsert(entry)
+        bank.openingDate = day(3)
+        XCTAssertThrowsError(try ledger.upsert(bank))
+        XCTAssertEqual(ledger.accounts.first { $0.id == bank.id }?.openingDate, day(1))
+        var invalid = entry; invalid.destinationAccountID = bank.id
+        XCTAssertThrowsError(try ledger.upsert(invalid))
+        invalid = entry; invalid.amount = 0
+        XCTAssertThrowsError(try ledger.upsert(invalid))
+        invalid.amount = Money.maximum + 1
+        XCTAssertThrowsError(try ledger.upsert(invalid))
+        XCTAssertEqual(try ledger.netWorth(at: day(2), calendar: cal), 100_00)
+    }
+    func testCustomCategoriesCanRenameAndDeleteOnlyWhenUnused() throws {
+        var (ledger, bank, _) = try fixture()
+        var category = Category(name: "Personal", kind: .expense)
+        try ledger.upsert(category)
+        category.name = "Personal nuevo"; try ledger.upsert(category)
+        XCTAssertEqual(ledger.categories.last?.name, "Personal nuevo")
+        let entry = Entry(kind: .expense, amount: 10, accountID: bank.id, categoryID: category.id, date: day(2), concept: "Compra")
+        try ledger.upsert(entry)
+        category.kind = .income
+        XCTAssertThrowsError(try ledger.upsert(category))
+        try ledger.deleteEntry(entry.id); try ledger.deleteCategory(category.id)
+        XCTAssertFalse(ledger.categories.contains { $0.id == category.id })
+    }
+    func testRestoreOrphanReferenceAndFailedWritePreserveOriginal() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("ledger.json"); let store = try FinanceStore(url: url)
+        let (ledger, _, _) = try fixture()
+        try store.transaction { $0 = ledger }
+        let backup = try store.backupData()
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: backup) as? [String: Any])
+        var graph = try XCTUnwrap(object["ledger"] as? [String: Any])
+        let formatter = ISO8601DateFormatter()
+        graph["entries"] = [["id": UUID().uuidString, "kind": "income", "amount": 1, "accountID": UUID().uuidString, "categoryID": ledger.categories.first { $0.kind == .income }!.id.uuidString, "date": formatter.string(from: day(2)), "concept": "No", "note": ""]]
+        object["ledger"] = graph
+        XCTAssertThrowsError(try store.restore(JSONSerialization.data(withJSONObject: object)))
+        XCTAssertEqual(store.ledger, ledger)
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        XCTAssertThrowsError(try store.restore(backup))
+        XCTAssertEqual(store.ledger, ledger)
+    }
+    func testCalendarMonthUsesDeviceTimezoneAndHistoryCarriesForward() throws {
+        var timezoneCalendar = cal; timezoneCalendar.timeZone = TimeZone(secondsFromGMT: 2 * 3600)!
+        var (ledger, bank, _) = try fixture()
+        let atBoundary = day(31).addingTimeInterval(23 * 3600)
+        let category = ledger.categories.first { $0.kind == .income }!
+        try ledger.upsert(Entry(kind: .income, amount: 10, accountID: bank.id, categoryID: category.id, date: atBoundary, concept: "Zona horaria"))
+        XCTAssertEqual(try ledger.summary(month: day(15), calendar: timezoneCalendar).income, 0)
+        XCTAssertEqual(try ledger.summary(month: day(15, month: 2), calendar: timezoneCalendar).income, 10)
+        let points = try ledger.history(from: day(1, month: 2), through: day(3, month: 2), calendar: timezoneCalendar)
+        XCTAssertEqual(points.map(\.value), [100_10, 100_10, 100_10])
+    }
+}
+
+extension FinanceCoreTests {
+    func testChangingDeviceTimezoneDoesNotCorruptStoredCalendarDays() throws {
+        let originalZone = NSTimeZone.default
+        NSTimeZone.default = TimeZone(secondsFromGMT: 0)!
+        defer { NSTimeZone.default = originalZone }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("ledger.json")
+        let store = try FinanceStore(url: url)
+        try store.transaction { ledger in
+            let account = Account(name: "Inversión", type: .investment, openingDate: self.day(1), initialBalance: 0)
+            try ledger.upsert(account)
+            try ledger.upsert(Entry(kind: .valuation, amount: 100, accountID: account.id, date: self.day(1).addingTimeInterval(23.5 * 3600), concept: "Primera"))
+            try ledger.upsert(Entry(kind: .valuation, amount: 200, accountID: account.id, date: self.day(2).addingTimeInterval(0.5 * 3600), concept: "Segunda"))
+        }
+        let backup = try store.backupData()
+        NSTimeZone.default = TimeZone(identifier: "Europe/Madrid")!
+        let reopened = try FinanceStore(url: url)
+        XCTAssertEqual(try reopened.ledger.netWorth(at: day(1)), 100)
+        XCTAssertNoThrow(try reopened.restore(backup))
+        XCTAssertEqual(reopened.ledger, store.ledger)
+    }
+    func testOversizedEncodedBackupNeverReplacesPersistedLedger() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("ledger.json")
+        let store = try FinanceStore(url: url)
+        let (original, bank, _) = try fixture()
+        try store.transaction { $0 = original }
+        let categoryID = original.categories.first { $0.kind == .income }!.id
+        let entries = (0..<5_000).map { _ in Entry(kind: .income, amount: 1, accountID: bank.id, categoryID: categoryID, date: day(2), concept: "Entrada", note: String(repeating: "x", count: 5_000)) }
+        XCTAssertThrowsError(try store.transaction { $0.entries = entries })
+        XCTAssertEqual(store.ledger, original)
+        XCTAssertEqual(try FinanceStore(url: url).ledger, original)
+    }
+    func testCalculationsRejectRawInvalidGraphsBeforeArithmetic() throws {
+        let account = Account(name: "Inválida", type: .bank, openingDate: day(1), initialBalance: Int64.min)
+        let ledger = Ledger(accounts: [account])
+        XCTAssertThrowsError(try ledger.balance(accountID: account.id, at: day(2)))
+        XCTAssertThrowsError(try ledger.netWorth(at: day(2)))
+        XCTAssertThrowsError(try ledger.summary(month: day(2)))
+    }
+}
