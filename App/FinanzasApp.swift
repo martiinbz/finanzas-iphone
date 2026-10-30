@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import FinanceCore
 
 @main
@@ -57,7 +58,7 @@ struct FinanceRootView: View {
             navigationButton("Inicio", icon: "house", index: 0)
             navigationButton("Cuentas", icon: "creditcard", index: 1)
             Button { adding = true } label: {
-                Image(systemName: "plus").font(.title2.bold()).foregroundStyle(.white)
+                Image(systemName: "plus").font(.title2.bold()).foregroundStyle(Color(uiColor: .systemBackground))
                     .frame(width: 54, height: 54).background(Color.financeGreen.gradient, in: Circle())
             }
             .accessibilityLabel("Añadir movimiento").accessibilityIdentifier("addMovement")
@@ -161,5 +162,10 @@ struct MonthPicker: View {
 }
 
 extension Color {
-    static let financeGreen = Color(red: 22.0 / 255, green: 92.0 / 255, blue: 64.0 / 255)
+    static let financeGreen = Color(uiColor: UIColor { traits in
+        if traits.userInterfaceStyle == .dark {
+            return UIColor(red: 135.0 / 255, green: 215.0 / 255, blue: 176.0 / 255, alpha: 1)
+        }
+        return UIColor(red: 22.0 / 255, green: 92.0 / 255, blue: 64.0 / 255, alpha: 1)
+    })
 }

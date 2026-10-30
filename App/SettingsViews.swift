@@ -78,9 +78,9 @@ struct SettingsView: View {
 }
 struct CategoriesView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var selected: Category?
+    @State private var selected: FinanceCore.Category?
     @State private var creating = false
-    @State private var deleting: Category?
+    @State private var deleting: FinanceCore.Category?
     @State private var failure: String?
     var body: some View {
         List {
@@ -105,11 +105,11 @@ struct CategoriesView: View {
 struct CategoryEditor: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    private let original: Category?
+    private let original: FinanceCore.Category?
     @State private var name: String
     @State private var kind: EntryKind
     @State private var failure: String?
-    init(category: Category? = nil) { original = category; _name = State(initialValue: category?.name ?? ""); _kind = State(initialValue: category?.kind ?? .expense) }
+    init(category: FinanceCore.Category? = nil) { original = category; _name = State(initialValue: category?.name ?? ""); _kind = State(initialValue: category?.kind ?? .expense) }
     var body: some View {
         NavigationStack {
             Form {
@@ -121,7 +121,7 @@ struct CategoryEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") {
-                        do { let category = Category(id: original?.id ?? UUID(), name: name.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind); try model.commit { try $0.upsert(category) }; dismiss() }
+                        do { let category = FinanceCore.Category(id: original?.id ?? UUID(), name: name.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind); try model.commit { try $0.upsert(category) }; dismiss() }
                         catch { failure = error.localizedDescription }
                     }
                 }

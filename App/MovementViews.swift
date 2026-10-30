@@ -64,7 +64,7 @@ struct MovementEditor: View {
         _note = State(initialValue: entry?.note ?? "")
     }
     private var availableAccounts: [Account] { model.ledger.accounts.filter { !$0.isArchived || $0.id == original?.accountID || $0.id == original?.destinationAccountID } }
-    private var categories: [Category] { model.ledger.categories.filter { $0.kind == kind } }
+    private var categories: [FinanceCore.Category] { model.ledger.categories.filter { $0.kind == kind } }
     var body: some View {
         NavigationStack {
             Form {
