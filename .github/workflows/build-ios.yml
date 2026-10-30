@@ -1,0 +1,68 @@
+name: Build and verify iPhone app
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_only:
+        description: Run only the portable calculation tests
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain versions
+        run: |
+          swift --version
+          xcodebuild -version
+      - name: Test finance calculations and persistence
+        run: swift test
+      - name: Generate Xcode project
+        if: ${{ !inputs.core_only }}
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Compile simulator app
+        if: ${{ !inputs.core_only }}
+        run: |
+          set -o pipefail
+          xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO build 2>&1 | tee simulator-build.log
+      - name: Compile iPhone app
+        if: ${{ !inputs.core_only }}
+        run: |
+          set -o pipefail
+          xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee device-build.log
+      - name: Package unsigned IPA for SideStore
+        if: ${{ !inputs.core_only }}
+        run: |
+          mkdir -p artifacts/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/Finanzas.app artifacts/Payload/
+          test -f artifacts/Payload/Finanzas.app/Info.plist
+          test -f artifacts/Payload/Finanzas.app/Finanzas
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' artifacts/Payload/Finanzas.app/Info.plist
+          cd artifacts
+          zip -qry Finanzas-unsigned.ipa Payload
+          unzip -t Finanzas-unsigned.ipa
+          rm -r Payload
+          printf 'Commit: %s\nIPA sin firmar. Requiere SideStore. Compilado; pendiente de prueba en iPhone.\n' "$GITHUB_SHA" > build-info.txt
+      - name: Upload build
+        if: ${{ !inputs.core_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Finanzas-iPhone
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload compiler logs
+        if: ${{ failure() && !inputs.core_only }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiler-logs
+          path: '*-build.log'
+          if-no-files-found: ignore
