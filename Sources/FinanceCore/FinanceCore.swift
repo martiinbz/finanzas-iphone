@@ -241,7 +241,10 @@ public final class FinanceStore {
         try backup.ledger.validate(); return backup.ledger
     }
     public func csv() throws -> String {
-        lock.lock(); defer { lock.unlock() }; try ledger.validate()
+        lock.lock(); defer { lock.unlock() }; return try Self.csv(ledger: ledger)
+    }
+    public static func csv(ledger: Ledger) throws -> String {
+        try ledger.validate()
         func cell(_ text: String) -> String {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let safe = trimmed.first.map { "=+-@".contains($0) } == true || text.first == "\t" || text.first == "\r" ? "'" + text : text

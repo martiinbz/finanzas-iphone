@@ -207,3 +207,49 @@ final class FinanceSyncTests: XCTestCase {
         XCTAssertEqual(try LedgerDocument(data: document.data()), document)
     }
 }
+
+extension FinanceSyncTests {
+    func testConflictDuringFirstCreationCanKeepLocalWithoutPriorConfirmation() async throws {
+        let remote = FakeSnapshotRemote(); let user = UUID()
+        let session = UserLedgerSession(baseDirectory: folder, remote: remote)
+        try session.activate(userID: user)
+        await remote.suspendNextSave()
+        let initial = Task { await session.synchronize() }
+        await remote.waitForSave()
+        try session.commit { try $0.upsert(self.account("Local")) }
+        await remote.seed(user, RemoteSnapshot(document: try document("Otro dispositivo"), revision: 1, updatedAt: Date()))
+        await remote.releaseSave(); await initial.value
+        XCTAssertEqual(session.status, .conflict)
+        try await session.resolveConflict(useLocal: true)
+        XCTAssertEqual(session.status, .synced)
+        XCTAssertEqual(session.ledger?.accounts.first?.name, "Local")
+    }
+    func testCorruptLegacyOwnerFailsClosedAndCorruptCacheDoesNotReset() async throws {
+        let remote = FakeSnapshotRemote(); let user = UUID()
+        let session = UserLedgerSession(baseDirectory: folder, remote: remote)
+        try session.activate(userID: user); await session.synchronize()
+        try document("Antiguo").data().write(to: folder.appendingPathComponent("ledger.json"))
+        try Data("broken".utf8).write(to: folder.appendingPathComponent("legacy-owner.json"))
+        XCTAssertFalse(session.legacyImportAvailable)
+        XCTAssertThrowsError(try session.importLegacy())
+        XCTAssertEqual(session.ledger?.accounts.count, 0)
+        try session.deactivate()
+        try Data("broken".utf8).write(to: stateURL(user))
+        XCTAssertThrowsError(try session.activate(userID: user))
+        XCTAssertFalse(session.isReady); XCTAssertNil(session.ledger)
+        XCTAssertEqual(try Data(contentsOf: stateURL(user)), Data("broken".utf8))
+    }
+    func testConcurrentSynchronizeCallsUseOnlyOneUpload() async throws {
+        let remote = FakeSnapshotRemote(); let session = UserLedgerSession(baseDirectory: folder, remote: remote)
+        try session.activate(userID: UUID()); await session.synchronize()
+        try session.commit { try $0.upsert(self.account()) }
+        let before = await remote.savedCalls().count
+        await remote.suspendNextSave()
+        let first = Task { await session.synchronize() }
+        await remote.waitForSave(); await session.synchronize()
+        let during = await remote.savedCalls().count
+        XCTAssertEqual(during, before + 1)
+        await remote.releaseSave(); await first.value
+        XCTAssertFalse(session.isDirty)
+    }
+}
