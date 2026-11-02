@@ -6,6 +6,8 @@ Diseño aprobado en el chat el 2 de noviembre de 2026, después de revisar la pr
 
 El doble toque abre el formulario rápido en primer plano: importe positivo con teclado decimal, concepto de texto, categoría elegida entre las categorías de gasto existentes, fecha mediante calendario con hoy seleccionado al abrir. Cuenta activa predeterminada y selector visible para cambiarla. Guardar una sola vez y cerrar; errores mantienen los campos. Sin cuentas se permite crear una. El botón + conserva gasto/ingreso y el editor completo. La acción antigua de registro directo se mantiene compatible; los ajustes explican cómo sustituir el atajo por «Abrir nuevo gasto».
 
+Si otro formulario ya está abierto, se conserva su borrador y se muestra un aviso de gasto rápido pendiente. La solicitud se atiende al cerrar todos los formularios, después de la devolución real de `.sheet(onDismiss:)`. Solicitudes repetidas mientras está abierto un gasto rápido conservan el borrador actual. Cambio de usuario, recuperación de contraseña y conflicto cancelan solicitudes pendientes y cierran la presentación financiera.
+
 ## Categorías
 
 Catálogo de símbolos SF Symbols simples, sin emojis, elegido mediante cuadrícula accesible. Campo opcional en el JSON: categorías antiguas usan etiqueta; nuevas categorías predeterminadas reciben iconos representativos. Categorías y movimientos muestran el icono. Los colores de importes significan gasto rojo e ingreso verde; transferencias/valoraciones son neutras.

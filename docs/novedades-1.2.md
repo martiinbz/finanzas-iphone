@@ -10,6 +10,8 @@ En el atajo que ya tienes asignado, sustituye las preguntas y la acción «Regis
 
 El formulario rápido pide, en este orden, **importe → concepto → categoría → fecha**. El importe usa teclado decimal, la categoría se elige de tus categorías de gasto y la fecha se inicializa en el día de hoy cada vez que abres un formulario nuevo. La cuenta habitual aparece arriba y puedes cambiarla. Pulsa Guardar para registrar; cerrar sin guardar no crea ningún movimiento.
 
+Si hay otro formulario abierto, el gasto rápido queda pendiente y aparece un aviso para que guardes o canceles lo que estabas haciendo. Se abre al cerrar el último formulario. Repetir el doble toque mientras escribes un gasto rápido conserva los datos de ese gasto.
+
 La acción «Registrar movimiento» anterior permanece disponible para automatizaciones ya configuradas. No convierte por sí sola las preguntas que habías añadido en Atajos: para utilizar el nuevo formulario cambia el atajo como se explica arriba. El botón + sigue permitiendo tanto ingresos como gastos.
 
 ## Presupuestos
