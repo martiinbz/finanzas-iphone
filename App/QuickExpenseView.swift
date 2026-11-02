@@ -59,6 +59,9 @@ struct QuickExpenseView: View {
     var body: some View {
         NavigationStack {
             Form {
+                #if DEBUG
+                QuickExpenseRouteTestButton()
+                #endif
                 if accounts.isEmpty {
                     Section {
                         Text("Crea una cuenta activa para registrar tu gasto.")
@@ -113,3 +116,18 @@ struct QuickExpenseView: View {
         } catch { failure = error.localizedDescription }
     }
 }
+
+#if DEBUG
+/// Exercises the public URL route in UI tests, without bypassing authentication or persistence.
+struct QuickExpenseRouteTestButton: View {
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        if ProcessInfo.processInfo.environment["FINANZAS_UI_TESTING"] == "1",
+           ProcessInfo.processInfo.environment["FINANZAS_UI_TEST_ROUTE"] == "1" {
+            Button("Solicitar gasto mediante URL") {
+                if let url = URL(string: "misfinanzas://new-expense") { openURL(url) }
+            }.accessibilityIdentifier("externalQuickRequest")
+        }
+    }
+}
+#endif

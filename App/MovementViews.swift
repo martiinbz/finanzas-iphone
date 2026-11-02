@@ -68,6 +68,9 @@ struct MovementEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                #if DEBUG
+                QuickExpenseRouteTestButton()
+                #endif
                 if availableAccounts.isEmpty {
                     Section { Text("Crea una cuenta para registrar movimientos."); Button("Crear cuenta") { creatingAccount = true } }
                 } else {

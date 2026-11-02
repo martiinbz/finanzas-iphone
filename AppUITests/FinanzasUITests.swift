@@ -6,10 +6,11 @@ final class FinanzasUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launchFixture() -> XCUIApplication {
+    private func launchFixture(routeTesting: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-UITesting"]
         app.launchEnvironment["FINANZAS_UI_TESTING"] = "1"
+        if routeTesting { app.launchEnvironment["FINANZAS_UI_TEST_ROUTE"] = "1" }
         app.launch()
         return app
     }
@@ -194,5 +195,24 @@ final class FinanzasUITests: XCTestCase {
         XCTAssertLessThanOrEqual(last.frame.maxY, app.buttons["addMovement"].frame.minY)
         last.tap()
         XCTAssertTrue(app.textFields["movementConcept"].waitForExistence(timeout: 5))
+    }
+
+    func testExternalQuickExpenseWaitsForDraftAndPreservesRepeatedRequest() throws {
+        let app = launchFixture(routeTesting: true); account(app)
+        app.buttons["addMovement"].tap()
+        app.textFields["movementAmount"].tap(); app.textFields["movementAmount"].typeText("23")
+        app.textFields["movementConcept"].tap(); app.textFields["movementConcept"].typeText("Borrador protegido")
+        app.buttons["externalQuickRequest"].tap()
+        XCTAssertTrue(app.staticTexts["pendingQuickExpense"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["movementAmount"].value as? String, "23")
+        XCTAssertEqual(app.textFields["movementConcept"].value as? String, "Borrador protegido")
+        app.buttons["Cancelar"].tap()
+        XCTAssertTrue(app.textFields["quickAmount"].waitForExistence(timeout: 5))
+        app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText("17")
+        app.textFields["quickConcept"].tap(); app.textFields["quickConcept"].typeText("Gasto protegido")
+        app.buttons["externalQuickRequest"].tap()
+        XCTAssertEqual(app.textFields["quickAmount"].value as? String, "17")
+        XCTAssertEqual(app.textFields["quickConcept"].value as? String, "Gasto protegido")
+        XCTAssertFalse(app.staticTexts["pendingQuickExpense"].exists)
     }
 }
