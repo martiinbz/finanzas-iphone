@@ -16,12 +16,24 @@ jobs:
           module = sdk / 'System/Library/Frameworks/AppIntents.framework/Modules/AppIntents.swiftmodule'
           source = next(module.glob('arm64e-apple-ios.swiftinterface'), None) or next(module.glob('*.swiftinterface'))
           lines = source.read_text().splitlines()
+          pathlib.Path('/tmp/AppIntents.swiftinterface').write_text(source.read_text())
           print('SDK:', sdk, 'Interface:', source)
-          needles = ('func requestValue(', 'func needsValueError(', 'func requestDisambiguation(', 'enum DateKind', 'struct IntentParameterDependency', 'var wrappedValue', 'where Value == Foundation.Date', 'where Value == Swift.Double', 'where Value.ValueType == Foundation.Date', 'where Value.ValueType == Swift.Double')
+          needles = ('func requestValue(', 'func needsValueError(', 'func requestDisambiguation(', 'enum DateKind', 'IntentParameterDependency', 'DoubleControlStyle', 'var defaultValue', 'where Value.ValueType == Foundation.Date', 'where Value.ValueType == Swift.Double')
           indexes = set()
           for i, line in enumerate(lines):
               if any(needle in line for needle in needles):
                   indexes.update(range(max(0, i-2), min(len(lines), i+9)))
           for i in sorted(indexes):
               print(f'{i+1}: {lines[i]}')
+          import json
+          runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runtimes', '-j'], text=True))['runtimes']
+          for runtime in runtimes:
+              if runtime.get('isAvailable') and 'iOS' in runtime['name']:
+                  applications = pathlib.Path(runtime['bundlePath']) / 'Contents/Resources/RuntimeRoot/Applications'
+                  print('Shortcuts simulator applications:', list(applications.glob('*Shortcuts*')))
           PY
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Apple-AppIntents-interface
+          path: /tmp/AppIntents.swiftinterface
+          retention-days: 1
