@@ -132,7 +132,9 @@ final class FinanzasUITests: XCTestCase {
         app.textFields["quickConcept"].tap(); app.textFields["quickConcept"].typeText("Cena rápida")
         app.buttons["saveQuickExpense"].tap()
         XCTAssertTrue(app.textFields["quickConcept"].exists, "Invalid amount retains input")
+        XCTAssertTrue(app.staticTexts["quickFailure"].exists)
         app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText(XCUIKeyboardKey.delete.rawValue + "12.50")
+        XCTAssertFalse(app.staticTexts["quickFailure"].exists, "Correcting input clears the stale error")
         app.buttons["quickCategory"].tap()
         XCTAssertFalse(app.buttons["Nómina"].exists)
         app.buttons["Restaurantes"].tap()
@@ -187,12 +189,14 @@ final class FinanzasUITests: XCTestCase {
         for _ in 0..<6 { if homeLast.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(homeLast.isHittable)
         XCTAssertLessThanOrEqual(homeLast.frame.maxY, app.buttons["addMovement"].frame.minY)
+        capture(app, "Inicio-ultima-fila-iPhone-1.2")
         for _ in 0..<6 { if app.buttons["allMovements"].isHittable { break }; app.swipeDown() }
         app.buttons["allMovements"].tap()
         let last = app.buttons["entry-Fila navegación 0"]
         for _ in 0..<8 { if last.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(last.isHittable)
         XCTAssertLessThanOrEqual(last.frame.maxY, app.buttons["addMovement"].frame.minY)
+        capture(app, "Movimientos-ultima-fila-iPhone-1.2")
         last.tap()
         XCTAssertTrue(app.textFields["movementConcept"].waitForExistence(timeout: 5))
     }
