@@ -36,13 +36,13 @@ El patrimonio incluye los saldos de cuentas archivadas: archivar retira una cuen
 
 ## Doble toque para añadir gastos
 
-1. Abre Atajos y crea un atajo nuevo.
-2. Busca la acción de Finanzas **Abrir nuevo gasto**. Si aún no aparece, abre Finanzas una vez y vuelve a buscar.
-3. En la versión 1.2, esa acción abre el formulario rápido: importe con teclado decimal, concepto, categoría de gasto en un desplegable y fecha con hoy preseleccionado. Puedes cambiar la cuenta activa que aparece arriba. Si tenías preguntas y «Registrar movimiento» en tu atajo anterior, sustitúyelas por esta única acción para usar el formulario nuevo. «Registrar movimiento» se mantiene para automatizaciones existentes.
+1. Actualiza Finanzas y ábrela una vez para actualizar sus acciones de Atajos.
+2. Utiliza **Registrar movimiento**, la misma acción existente. La versión 1.2.1 corrige sus parámetros; no hace falta cambiarla por Abrir nuevo gasto.
+3. Configura tipo y cuenta. Para un registro interactivo deja sin fijar los cuatro campos: **importe numérico → categoría de las existentes → concepto → fecha de calendario**. La categoría se guarda por su identificador y al solicitar la fecha se prepara el día actual.
 4. Ejecuta el atajo manualmente para comprobarlo.
 5. En **Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque**, elige ese atajo. Consulta también la [guía de Apple](https://support.apple.com/en-ie/guide/shortcuts/apd897693606/ios).
 
-La acción abre la app y requiere autenticación del dispositivo. El doble toque no conoce el importe de una compra. Como alternativa para abrir el formulario, un atajo puede abrir la URL `misfinanzas://new-expense`.
+La acción requiere una sesión de Finanzas y autenticación del dispositivo. El doble toque no conoce el importe de una compra. Abrir nuevo gasto y la URL `misfinanzas://new-expense` siguen disponibles como alternativas que abren un formulario dentro de la app.
 
 ## Wallet / Apple Pay: prueba experimental
 
@@ -60,4 +60,4 @@ Antes de desinstalar, cambiar el método de firma o restaurar una copia, exporta
 
 ## Verificación pendiente en dispositivo
 
-La verificación de 1.2 está en [verificacion-1.2.md](verificacion-1.2.md); las evidencias anteriores se conservan en `verificacion-sincronizacion.md` y `verificacion.md`. El usuario ha confirmado la instalación y el doble toque de la versión anterior. La instalación de 1.2 y el atajo actualizado deben comprobarse en el teléfono; las pruebas de simulador no sustituyen la firma de SideStore, el correo real, la recuperación tras reinstalar, la renovación ni Wallet.
+La verificación actual está en [verificacion-1.2.1.md](verificacion-1.2.1.md); las evidencias anteriores se conservan. El usuario ha confirmado la instalación y el doble toque de la versión anterior. Las cuatro preguntas nativas y la fecha preseleccionada de 1.2.1 deben comprobarse en el teléfono; las pruebas de simulador no sustituyen la firma de SideStore, el correo real, la recuperación tras reinstalar, la renovación ni Wallet. Si iOS conserva parámetros antiguos, consulta la indicación de actualización de la misma acción en el documento de verificación.

@@ -6,6 +6,8 @@ La versión 1.1 añade acceso por correo y contraseña, recuperación, cachés s
 
 La versión 1.2 incorpora presupuestos recurrentes por categoría, iconos seleccionables, formulario rápido con teclado decimal y categoría desplegable, importes en rojo/verde y resumen visual. [Novedades y cambio del atajo](docs/novedades-1.2.md).
 
+La **1.2.1** corrige la acción existente **Registrar movimiento** de Atajos: importe numérico, categoría por identificador, concepto y fecha de día. [Corrección de Registrar movimiento](docs/novedades-1.2.1.md).
+
 ## Uso personal
 
 El proyecto genera un IPA sin firmar para firmar e instalar con SideStore. No se publica en la App Store ni necesita credenciales bancarias. Consulta la [guía de instalación desde Windows](docs/instalacion.md).
@@ -45,7 +47,7 @@ Cada usuario comienza con su propio libro o descarga el que tenga guardado en Su
 
 ## Estado
 
-La versión 1.2 tiene 39 pruebas de lógica/persistencia y siete de interfaz aprobadas: [verificación 1.2](docs/verificacion-1.2.md). La evidencia anterior de usuarios y servidor está en [verificacion-sincronizacion.md](docs/verificacion-sincronizacion.md); la de 1.0 permanece en [verificacion.md](docs/verificacion.md). Una compilación satisfactoria no sustituye la instalación, el registro por correo, la renovación de firma ni Atajos en el iPhone del usuario.
+La versión 1.2.1 tiene 41 pruebas de lógica/persistencia y nueve de interfaz aprobadas: [verificación 1.2.1 y límites de las pruebas de Atajos](docs/verificacion-1.2.1.md). La evidencia anterior de usuarios y servidor está en [verificacion-sincronizacion.md](docs/verificacion-sincronizacion.md); la de 1.0 permanece en [verificacion.md](docs/verificacion.md). Una compilación satisfactoria no sustituye la instalación, el registro por correo, la renovación de firma ni Atajos en el iPhone del usuario.
 
 El usuario ha elegido probar primero con el correo de su equipo de Supabase. No se ha conectado SMTP externo: antes de admitir otros correos debe configurarse ese servicio. No se han desactivado la confirmación de correo ni los controles de acceso.
 

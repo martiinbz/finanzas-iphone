@@ -1,5 +1,7 @@
 # Finanzas 1.2
 
+La versión **1.2.1** corrige la propia acción Registrar movimiento. Consulta [la corrección del atajo](novedades-1.2.1.md); las instrucciones de sustitución de este documento describen únicamente la versión 1.2 original.
+
 ## Actualizar
 
 Instala `Finanzas-1.2.0.ipa` sobre la aplicación existente con el mismo método y cuenta de firma. Conserva el identificador de la aplicación. No hace falta borrar tus datos ni crear otro usuario; el libro privado existente se lee con las categorías y movimientos anteriores.
