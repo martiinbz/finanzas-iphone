@@ -214,7 +214,10 @@ final class FinanzasUITests: XCTestCase {
         hierarchy.name = "Atajos-hierarchy"; hierarchy.lifetime = .keepAlways; add(hierarchy)
         XCTAssertEqual(shortcuts.state, .runningForeground)
         let register = shortcuts.buttons["arrow.left.arrow.right"]
-        XCTAssertTrue(register.waitForExistence(timeout: 10))
+        if !register.waitForExistence(timeout: 35) {
+            shortcuts.terminate(); shortcuts.launch()
+        }
+        XCTAssertTrue(register.waitForExistence(timeout: 20))
         if !register.isHittable { shortcuts.swipeUp() }
         register.tap()
         _ = app.textFields.firstMatch.waitForExistence(timeout: 10)

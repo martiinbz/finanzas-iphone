@@ -31,8 +31,14 @@ if fields != ['amount', 'category', 'concept', 'date']:
 date_type = parameters['date']['valueType'].get('primitive', {}).get('wrapper', {}).get('typeIdentifier')
 if date_type != 8:
     failures.append(f'date must be native Date, actual={date_type}')
-if not parameters['date']['typeSpecificMetadata']:
+date_options = parameters['date']['typeSpecificMetadata']
+number_options = parameters['amount']['typeSpecificMetadata']
+if date_options != ['LNValueTypeMetadataKeyDateFormat', {'int': {'wrapper': 0}}]:
     failures.append('date must explicitly declare date-only input options')
+if number_options != ['LNValueTypeMetadataKeyNumberControlStyle', {'int': {'wrapper': 1}}]:
+    failures.append('amount must use a numeric field, not a stepper or slider')
+if parameters['concept']['valueType'].get('primitive', {}).get('wrapper', {}).get('typeIdentifier') != 0:
+    failures.append('concept must remain free text')
 for error in failures:
     print('FAIL:', error)
 if failures:

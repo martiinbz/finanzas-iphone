@@ -1,4 +1,5 @@
 import SwiftUI
+import AppIntents
 import UIKit
 import FinanceCore
 import FinanceSync
@@ -65,6 +66,12 @@ struct FinanceRootView: View {
         .financialSheet(isPresented: $settings) { SettingsView().environmentObject(model) }
         .alert("No se pudo guardar", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) { Button("Aceptar") { model.errorMessage = nil } } message: { Text(model.errorMessage ?? "") }
         .onAppear { consumeQuickAdd() }
+        .onChange(of: model.isReady) { _, ready in
+            if ready { FinanceShortcuts.updateAppShortcutParameters() }
+        }
+        .onChange(of: model.ledger.categories) { _, _ in
+            if model.isReady { FinanceShortcuts.updateAppShortcutParameters() }
+        }
         .onOpenURL { url in
             guard url.scheme == "misfinanzas" else { return }
             if url.host == "auth" {
