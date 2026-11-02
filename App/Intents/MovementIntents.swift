@@ -49,7 +49,11 @@ struct FinanceCategoryQuery: EntityQuery {
 
     @MainActor
     func entities(for identifiers: [UUID]) async throws -> [FinanceCategoryEntity] {
-        try available().filter { identifiers.contains($0.id) }
+        // Stable-ID resolution also works outside an active parameter dependency context.
+        let model = try shortcutModel()
+        return model.ledger.categories.filter { identifiers.contains($0.id) }.map {
+            FinanceCategoryEntity(id: $0.id, name: $0.name)
+        }
     }
 
     @MainActor

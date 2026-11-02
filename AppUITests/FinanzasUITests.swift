@@ -213,6 +213,17 @@ final class FinanzasUITests: XCTestCase {
         let hierarchy = XCTAttachment(data: Data(shortcuts.debugDescription.utf8), uniformTypeIdentifier: "public.plain-text")
         hierarchy.name = "Atajos-hierarchy"; hierarchy.lifetime = .keepAlways; add(hierarchy)
         XCTAssertEqual(shortcuts.state, .runningForeground)
+        let register = shortcuts.buttons["arrow.left.arrow.right"]
+        XCTAssertTrue(register.waitForExistence(timeout: 10))
+        if !register.isHittable { shortcuts.swipeUp() }
+        register.tap()
+        _ = app.textFields.firstMatch.waitForExistence(timeout: 10)
+        capture(app, "Atajos-Registrar-movimiento-ejecutado")
+        for (name, target) in [("Finanzas-native-prompt", app), ("Shortcuts-native-prompt", shortcuts),
+                               ("Springboard-native-prompt", XCUIApplication(bundleIdentifier: "com.apple.springboard"))] {
+            let snapshot = XCTAttachment(data: Data(target.debugDescription.utf8), uniformTypeIdentifier: "public.plain-text")
+            snapshot.name = name; snapshot.lifetime = .keepAlways; add(snapshot)
+        }
     }
 
     func testExternalQuickExpenseWaitsForDraftAndPreservesRepeatedRequest() throws {
