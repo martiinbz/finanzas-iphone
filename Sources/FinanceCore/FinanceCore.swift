@@ -48,13 +48,15 @@ public struct Account: Codable, Equatable, Identifiable {
     public init(id: UUID = UUID(), name: String, type: AccountType, openingDate: Date, initialBalance: Int64, isArchived: Bool = false) { self.id = id; self.name = name; self.type = type; self.openingDate = openingDate; self.initialBalance = initialBalance; self.isArchived = isArchived }
 }
 public struct Category: Codable, Equatable, Identifiable {
-    public var id: UUID; public var name: String; public var kind: EntryKind
-    public init(id: UUID = UUID(), name: String, kind: EntryKind) { self.id = id; self.name = name; self.kind = kind }
+    public var id: UUID; public var name: String; public var kind: EntryKind; public var icon: CategoryIcon?
+    public var resolvedIcon: CategoryIcon { icon ?? .tag }
+    public init(id: UUID = UUID(), name: String, kind: EntryKind, icon: CategoryIcon? = nil) { self.id = id; self.name = name; self.kind = kind; self.icon = icon }
     public static var defaults: [Category] {
         let expenses = ["Alimentación", "Restaurantes", "Transporte", "Ocio", "Hogar", "Otros"]
         let incomes = ["Nómina", "Trabajo extra", "Dividendos", "Regalos", "Otros ingresos"]
+        let icons: [CategoryIcon] = [.cart, .forkKnife, .car, .gamecontroller, .house, .tag, .briefcase, .laptopcomputer, .chartLineUptrend, .gift, .banknote]
         return (expenses + incomes).enumerated().map { index, name in
-            Category(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index + 1))!, name: name, kind: index < expenses.count ? .expense : .income)
+            Category(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", index + 1))!, name: name, kind: index < expenses.count ? .expense : .income, icon: icons[index])
         }
     }
 }
@@ -69,22 +71,23 @@ public struct MonthlySummary: Equatable {
 public struct WorthPoint: Equatable, Identifiable { public var date: Date; public var value: Int64; public var id: Date { date } }
 
 public struct Ledger: Codable, Equatable {
-    public var accounts: [Account]; public var categories: [Category]; public var entries: [Entry]
+    public var accounts: [Account]; public var categories: [Category]; public var entries: [Entry]; public var budgets: [CategoryBudget]
     public private(set) var timeZoneIdentifier: String
     public var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = TimeZone(identifier: timeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)!
         return value
     }
-    public init(accounts: [Account] = [], categories: [Category] = Category.defaults, entries: [Entry] = [], timeZoneIdentifier: String = TimeZone.current.identifier) {
-        self.accounts = accounts; self.categories = categories; self.entries = entries; self.timeZoneIdentifier = timeZoneIdentifier
+    public init(accounts: [Account] = [], categories: [Category] = Category.defaults, entries: [Entry] = [], budgets: [CategoryBudget] = [], timeZoneIdentifier: String = TimeZone.current.identifier) {
+        self.accounts = accounts; self.categories = categories; self.entries = entries; self.budgets = budgets; self.timeZoneIdentifier = timeZoneIdentifier
     }
-    private enum CodingKeys: String, CodingKey { case accounts, categories, entries, timeZoneIdentifier }
+    private enum CodingKeys: String, CodingKey { case accounts, categories, entries, budgets, timeZoneIdentifier }
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         accounts = try container.decode([Account].self, forKey: .accounts)
         categories = try container.decode([Category].self, forKey: .categories)
         entries = try container.decode([Entry].self, forKey: .entries)
+        budgets = try container.decodeIfPresent([CategoryBudget].self, forKey: .budgets) ?? []
         timeZoneIdentifier = try container.decodeIfPresent(String.self, forKey: .timeZoneIdentifier) ?? "GMT"
     }
     public func validate(calendar requestedCalendar: Calendar? = nil) throws {
@@ -98,6 +101,7 @@ public struct Ledger: Codable, Equatable {
         let accountMap = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0) }); let categoryMap = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0) })
         for a in accounts { try require(textOK(a.name, limit: 100) && dateOK(a.openingDate) && a.initialBalance >= -Money.maximum && a.initialBalance <= Money.maximum, "La cuenta contiene datos inválidos.") }
         for c in categories { try require(textOK(c.name, limit: 100) && (c.kind == .income || c.kind == .expense), "Categoría inválida.") }
+        try validateBudgets()
         var valuationDays: [UUID: Set<Date>] = [:]
         for e in entries {
             guard let a = accountMap[e.accountID] else { throw FinanceError.invalid("El movimiento hace referencia a una cuenta inexistente.") }
@@ -126,7 +130,7 @@ public struct Ledger: Codable, Equatable {
     public mutating func upsert(_ entry: Entry) throws { try change { ledger in if let i = ledger.entries.firstIndex(where: { $0.id == entry.id }) { ledger.entries[i] = entry } else { ledger.entries.append(entry) } } }
     public mutating func deleteEntry(_ id: UUID) throws { try change { $0.entries.removeAll { $0.id == id } } }
     public mutating func deleteAccount(_ id: UUID) throws { try change { $0.accounts.removeAll { $0.id == id } } }
-    public mutating func deleteCategory(_ id: UUID) throws { try change { $0.categories.removeAll { $0.id == id } } }
+    public mutating func deleteCategory(_ id: UUID) throws { try change { ledger in ledger.categories.removeAll { $0.id == id }; ledger.budgets.removeAll { $0.categoryID == id } } }
     /// Valuations close the local calendar day; one valuation per account/day is allowed.
     public func balance(accountID: UUID, at date: Date = Date(), calendar requestedCalendar: Calendar? = nil) throws -> Int64 {
         try validate()
