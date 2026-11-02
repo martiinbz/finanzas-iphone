@@ -60,9 +60,9 @@ struct FinanceRootView: View {
             }
         }
         .id(model.user?.id)
-        .sheet(isPresented: $adding, onDismiss: presentations.didDismiss) { MovementEditor().financialSheet().environmentObject(model) }
-        .sheet(isPresented: $quickAdding, onDismiss: presentations.didDismiss) { QuickExpenseView().financialSheet(quickExpense: true).id(quickSession).environmentObject(model) }
-        .sheet(isPresented: $settings, onDismiss: presentations.didDismiss) { SettingsView().financialSheet().environmentObject(model) }
+        .financialSheet(isPresented: $adding) { MovementEditor().environmentObject(model) }
+        .financialSheet(isPresented: $quickAdding, quickExpense: true) { QuickExpenseView().id(quickSession).environmentObject(model) }
+        .financialSheet(isPresented: $settings) { SettingsView().environmentObject(model) }
         .alert("No se pudo guardar", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) { Button("Aceptar") { model.errorMessage = nil } } message: { Text(model.errorMessage ?? "") }
         .onAppear { consumeQuickAdd() }
         .onOpenURL { url in

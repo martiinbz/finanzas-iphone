@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Defers an external quick-entry request until every financial sheet has finished dismissing.
+/// Defers external quick entry until the last financial presentation has actually dismissed.
 @MainActor
 final class FinancePresentations: ObservableObject {
     @Published private(set) var pendingQuickExpense = false
@@ -8,31 +8,51 @@ final class FinancePresentations: ObservableObject {
     private var sheets: [UUID: Bool] = [:]
 
     func register(_ id: UUID, quickExpense: Bool) { sheets[id] = quickExpense }
-    func unregister(_ id: UUID) { sheets.removeValue(forKey: id) }
     func requestQuickExpense() {
-        // Repeated requests must leave an existing quick-entry draft intact.
         guard !sheets.values.contains(true) else { return }
         pendingQuickExpense = true
         if sheets.isEmpty { deliver() }
     }
-    /// Called from SwiftUI's sheet onDismiss, after the presentation animation completes.
-    func didDismiss() {
+    /// The owning sheet calls this with its exact token after its dismissal animation.
+    func didDismiss(_ id: UUID) {
+        sheets.removeValue(forKey: id)
         if sheets.isEmpty && pendingQuickExpense { deliver() }
     }
-    func cancelPending() { pendingQuickExpense = false; readyRequest = nil }
+    /// Authentication boundaries forcibly remove the presentation tree.
+    func cancelPending() { pendingQuickExpense = false; readyRequest = nil; sheets.removeAll() }
     private func deliver() { pendingQuickExpense = false; readyRequest = UUID() }
 }
 
-private struct FinancialSheetModifier: ViewModifier {
+private struct BooleanFinancialSheet<Sheet: View>: ViewModifier {
     @EnvironmentObject private var presentations: FinancePresentations
-    @State private var registrationID = UUID()
-    var quickExpense: Bool
+    @Binding var isPresented: Bool
+    let quickExpense: Bool
+    let sheetContent: () -> Sheet
+    @State private var token = UUID()
+    init(isPresented: Binding<Bool>, quickExpense: Bool, sheetContent: @escaping () -> Sheet) {
+        _isPresented = isPresented; self.quickExpense = quickExpense; self.sheetContent = sheetContent
+    }
     func body(content: Content) -> some View {
-        content
-            .onAppear { presentations.register(registrationID, quickExpense: quickExpense) }
-            .onDisappear { presentations.unregister(registrationID) }
+        content.sheet(isPresented: $isPresented, onDismiss: { presentations.didDismiss(token) }) {
+            sheetContent().onAppear { presentations.register(token, quickExpense: quickExpense) }
+        }
     }
 }
+private struct ItemFinancialSheet<Item: Identifiable, Sheet: View>: ViewModifier {
+    @EnvironmentObject private var presentations: FinancePresentations
+    @Binding var item: Item?
+    let sheetContent: (Item) -> Sheet
+    @State private var token = UUID()
+    init(item: Binding<Item?>, sheetContent: @escaping (Item) -> Sheet) {
+        _item = item; self.sheetContent = sheetContent
+    }
+    func body(content: Content) -> some View {
+        content.sheet(item: $item, onDismiss: { presentations.didDismiss(token) }) { value in
+            sheetContent(value).onAppear { presentations.register(token, quickExpense: false) }
+        }
+    }
+}
+
 /// A native form row keeps the pending notice clear of navigation controls.
 struct PendingQuickExpenseNotice: View {
     @EnvironmentObject private var presentations: FinancePresentations
@@ -46,7 +66,10 @@ struct PendingQuickExpenseNotice: View {
     }
 }
 extension View {
-    func financialSheet(quickExpense: Bool = false) -> some View {
-        modifier(FinancialSheetModifier(quickExpense: quickExpense))
+    func financialSheet<Sheet: View>(isPresented: Binding<Bool>, quickExpense: Bool = false, @ViewBuilder content: @escaping () -> Sheet) -> some View {
+        modifier(BooleanFinancialSheet(isPresented: isPresented, quickExpense: quickExpense, sheetContent: content))
+    }
+    func financialSheet<Item: Identifiable, Sheet: View>(item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> Sheet) -> some View {
+        modifier(ItemFinancialSheet(item: item, sheetContent: content))
     }
 }

@@ -3,7 +3,6 @@ import FinanceCore
 
 struct MovementsView: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var presentations: FinancePresentations
     @State private var month = Date()
     @State private var accountID: UUID?
     @State private var categoryID: UUID?
@@ -34,13 +33,12 @@ struct MovementsView: View {
                     Button { selectedEntry = entry } label: { EntryRow(entry: entry) }.buttonStyle(.plain).accessibilityIdentifier("entry-" + entry.concept)
                 }
             }
-        }.sheet(item: $selectedEntry, onDismiss: presentations.didDismiss) { MovementEditor(entry: $0).financialSheet() }
+        }.financialSheet(item: $selectedEntry) { MovementEditor(entry: $0) }
     }
 }
 
 struct MovementEditor: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var presentations: FinancePresentations
     @Environment(\.dismiss) private var dismiss
     private let original: Entry?
     @State private var kind: EntryKind
@@ -123,7 +121,7 @@ struct MovementEditor: View {
                     do { try model.commit { try $0.deleteEntry(original.id) }; dismiss() } catch { failure = error.localizedDescription }
                 }
             } message: { Text("Se recalcularán el saldo y los resúmenes. Esta acción no se puede deshacer.") }
-            .sheet(isPresented: $creatingAccount, onDismiss: presentations.didDismiss) { AccountEditor().financialSheet() }
+            .financialSheet(isPresented: $creatingAccount) { AccountEditor() }
         }
     }
     private func typeButton(_ type: EntryKind, identifier: String) -> some View {

@@ -64,7 +64,6 @@ struct BudgetProgressRow: View {
 }
 struct CategoryBudgetDetail: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var presentations: FinancePresentations
     let categoryID: UUID
     let month: Date
     @State private var editingBudget = false
@@ -94,8 +93,8 @@ struct CategoryBudgetDetail: View {
                 }
             }
         }.navigationTitle(category?.name ?? "Presupuesto")
-        .sheet(isPresented: $editingBudget, onDismiss: presentations.didDismiss) { BudgetEditor(categoryID: categoryID, month: month).financialSheet() }
-        .sheet(item: $selectedEntry, onDismiss: presentations.didDismiss) { MovementEditor(entry: $0).financialSheet() }
+        .financialSheet(isPresented: $editingBudget) { BudgetEditor(categoryID: categoryID, month: month) }
+        .financialSheet(item: $selectedEntry) { MovementEditor(entry: $0) }
     }
 }
 struct BudgetEditor: View {

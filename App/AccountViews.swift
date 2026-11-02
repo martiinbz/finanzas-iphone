@@ -3,7 +3,6 @@ import FinanceCore
 
 struct AccountsView: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var presentations: FinancePresentations
     let today: Date
     @State private var showArchived = false
     @State private var creating = false
@@ -27,13 +26,12 @@ struct AccountsView: View {
             }
         }
         .overlay { if model.ledger.accounts.isEmpty { ContentUnavailableView("Aún no hay cuentas", systemImage: "creditcard", description: Text("Pulsa Crear cuenta para añadir tu banco, efectivo o inversión.")).allowsHitTesting(false).padding(.top, 150) } }
-        .sheet(isPresented: $creating, onDismiss: presentations.didDismiss) { AccountEditor().financialSheet() }
-        .sheet(isPresented: $transferring, onDismiss: presentations.didDismiss) { MovementEditor(initialKind: .transfer).financialSheet() }
+        .financialSheet(isPresented: $creating) { AccountEditor() }
+        .financialSheet(isPresented: $transferring) { MovementEditor(initialKind: .transfer) }
     }
 }
 struct AccountDetail: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var presentations: FinancePresentations
     let accountID: UUID
     let today: Date
     @State private var editing = false
@@ -64,9 +62,9 @@ struct AccountDetail: View {
                 }
             }
         }.navigationTitle(account?.name ?? "Cuenta")
-        .sheet(isPresented: $editing, onDismiss: presentations.didDismiss) { if let account { AccountEditor(account: account).financialSheet() } }
-        .sheet(isPresented: $valuation, onDismiss: presentations.didDismiss) { MovementEditor(initialKind: .valuation, initialAccountID: accountID).financialSheet() }
-        .sheet(item: $selectedEntry, onDismiss: presentations.didDismiss) { MovementEditor(entry: $0).financialSheet() }
+        .financialSheet(isPresented: $editing) { if let account { AccountEditor(account: account) } }
+        .financialSheet(isPresented: $valuation) { MovementEditor(initialKind: .valuation, initialAccountID: accountID) }
+        .financialSheet(item: $selectedEntry) { MovementEditor(entry: $0) }
         .confirmationDialog("¿Eliminar esta cuenta?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Eliminar cuenta", role: .destructive) { if model.attempt({ try $0.deleteAccount(accountID) }) { dismiss() } }
         } message: { Text("Solo se puede eliminar una cuenta sin movimientos. Archívala para conservar su historial.") }
