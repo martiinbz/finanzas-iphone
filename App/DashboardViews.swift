@@ -22,6 +22,9 @@ struct HomeView: View {
                 }
                 Button("Nuevo gasto rápido", systemImage: "plus.circle.fill", action: onQuickExpense)
                     .buttonStyle(.borderedProminent).accessibilityIdentifier("quickExpense")
+                #if DEBUG
+                PrefilledMovementIntentFixture()
+                #endif
                 if model.ledger.accounts.isEmpty {
                     ContentUnavailableView {
                         Label("Tu dinero, con claridad", systemImage: "leaf")

@@ -2,6 +2,7 @@ import AppIntents
 import FinanceCore
 #if DEBUG
 import OSLog
+import SwiftUI
 #endif
 
 enum ShortcutMovementKind: String, AppEnum {
@@ -199,3 +200,56 @@ enum ShortcutInputError: LocalizedError {
     case message(String)
     var errorDescription: String? { if case .message(let text) = self { return text }; return nil }
 }
+
+#if DEBUG
+/// Invokes the real intent with complete values in an isolated UI-test book; never shipped in Release.
+struct PrefilledMovementIntentFixture: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var result = ""
+    @State private var running = false
+    var body: some View {
+        if CloudAccountService.shared.isUITesting,
+           ProcessInfo.processInfo.environment["FINANZAS_UI_TEST_PREFILLED_INTENT"] == "1" {
+            Button("Comprobar acción Registrar movimiento") { Task { await run() } }
+                .disabled(running || model.ledger.accounts.isEmpty).accessibilityIdentifier("nativeIntentFixture")
+            Text(result).accessibilityIdentifier("nativeIntentFixtureResult")
+        }
+    }
+    @MainActor
+    private func run() async {
+        running = true
+        defer { running = false }
+        do {
+            guard let account = model.ledger.accounts.first(where: { !$0.isArchived }) else { throw AppStorageError.unavailable }
+            let first = FinanceCore.Category(name: "Categoría duplicada", kind: .expense)
+            let selected = FinanceCore.Category(name: "Categoría duplicada", kind: .expense)
+            try model.commit { try $0.upsert(first); try $0.upsert(selected) }
+            let before = model.ledger.entries.count
+            var intent = AddFinanceMovementIntent()
+            intent.amount = 12.50
+            intent.category = FinanceCategoryEntity(id: selected.id, name: "Nombre antiguo distinto")
+            intent.concept = "Registro real por identificador"
+            intent.date = Date()
+            intent.account = FinanceAccountEntity(id: account.id, name: account.name)
+            intent.kind = .expense
+            _ = try await intent.perform()
+            guard model.ledger.entries.count == before + 1,
+                  let saved = model.ledger.entries.first(where: { $0.concept == "Registro real por identificador" }),
+                  saved.categoryID == selected.id, saved.amount == 1_250 else {
+                throw ShortcutInputError.message("La acción no conservó el identificador elegido.")
+            }
+            intent.account = FinanceAccountEntity(id: UUID(), name: "Cuenta eliminada")
+            var rejected = false
+            do {
+                _ = try await intent.perform()
+            } catch ShortcutInputError.message(let message) {
+                rejected = message == "La cuenta ya no está disponible. Elige una cuenta activa."
+            }
+            guard rejected, model.ledger.entries.count == before + 1 else {
+                throw ShortcutInputError.message("La cuenta inexistente no se rechazó sin escritura.")
+            }
+            result = "UUID correcto; 12,50 €; cuenta inexistente rechazada sin escritura"
+        } catch { result = "Error: " + error.localizedDescription }
+    }
+}
+#endif

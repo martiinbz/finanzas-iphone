@@ -6,11 +6,12 @@ final class FinanzasUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launchFixture(routeTesting: Bool = false) -> XCUIApplication {
+    private func launchFixture(routeTesting: Bool = false, intentTesting: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-UITesting"]
         app.launchEnvironment["FINANZAS_UI_TESTING"] = "1"
         if routeTesting { app.launchEnvironment["FINANZAS_UI_TEST_ROUTE"] = "1" }
+        if intentTesting { app.launchEnvironment["FINANZAS_UI_TEST_PREFILLED_INTENT"] = "1" }
         app.launch()
         return app
     }
@@ -199,6 +200,16 @@ final class FinanzasUITests: XCTestCase {
         capture(app, "Movimientos-ultima-fila-iPhone-1.2")
         last.tap()
         XCTAssertTrue(app.textFields["movementConcept"].waitForExistence(timeout: 5))
+    }
+
+    func testPrefilledRegistrarUsesCategoryUUIDAndRejectsRemovedAccount() throws {
+        let app = launchFixture(intentTesting: true); account(app)
+        app.buttons["nativeIntentFixture"].tap()
+        let result = app.staticTexts["nativeIntentFixtureResult"]
+        let success = NSPredicate(format: "label == %@", "UUID correcto; 12,50 €; cuenta inexistente rechazada sin escritura")
+        expectation(for: success, evaluatedWith: result)
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.staticTexts["netWorthValue"].label.contains("987,50"))
     }
 
     func testInspectNativeShortcutsRegistrarAction() throws {
