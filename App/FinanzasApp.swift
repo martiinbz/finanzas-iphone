@@ -74,9 +74,9 @@ struct FinanceRootView: View {
                 requestQuickExpense()
             }
         }
-        .onChange(of: model.user?.id) { _, _ in presentations.cancelPending(); adding = false; quickAdding = false; settings = false; tab = 0 }
-        .onChange(of: model.passwordRecovery) { _, recovery in if recovery { presentations.cancelPending(); adding = false; quickAdding = false; settings = false } }
-        .onChange(of: model.syncStatus) { _, status in if status == .conflict { presentations.cancelPending(); adding = false; quickAdding = false; settings = false } }
+        .onChange(of: model.user?.id) { _, _ in presentations.reset(); adding = false; quickAdding = false; settings = false; tab = 0 }
+        .onChange(of: model.passwordRecovery) { _, recovery in if recovery { presentations.reset(); adding = false; quickAdding = false; settings = false } }
+        .onChange(of: model.syncStatus) { _, status in if status == .conflict { presentations.reset(); adding = false; quickAdding = false; settings = false } }
         .environmentObject(presentations)
         .onChange(of: presentations.readyRequest) { _, request in
             guard request != nil else { return }

@@ -18,8 +18,10 @@ final class FinancePresentations: ObservableObject {
         sheets.removeValue(forKey: id)
         if sheets.isEmpty && pendingQuickExpense { deliver() }
     }
-    /// Authentication boundaries forcibly remove the presentation tree.
-    func cancelPending() { pendingQuickExpense = false; readyRequest = nil; sheets.removeAll() }
+    /// An auth URL can fail or leave the same user active, so retain live sheet ownership.
+    func cancelPending() { pendingQuickExpense = false; readyRequest = nil }
+    /// Actual authentication boundaries remove the financial presentation tree.
+    func reset() { cancelPending(); sheets.removeAll() }
     private func deliver() { pendingQuickExpense = false; readyRequest = UUID() }
 }
 
