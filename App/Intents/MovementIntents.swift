@@ -97,11 +97,7 @@ struct AddFinanceMovementIntent: AppIntent {
     @Parameter(title: "Tipo", default: .expense) var kind: ShortcutMovementKind
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Registrar movimiento") {
-            \.$amount
-            \.$category
-            \.$concept
-            \.$date
+        Summary("Registrar \(\.$amount) en \(\.$category): \(\.$concept), fecha \(\.$date)") {
             \.$account
             \.$kind
         }

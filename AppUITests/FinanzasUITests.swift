@@ -239,7 +239,7 @@ final class FinanzasUITests: XCTestCase {
             let snapshot = XCTAttachment(data: Data(target.debugDescription.utf8), uniformTypeIdentifier: "public.plain-text")
             snapshot.name = name; snapshot.lifetime = .keepAlways; add(snapshot)
         }
-        let screen = XCTAttachment(screenshot: XCUIDevice.shared.screenshot())
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         screen.name = "Atajos-pantalla-completa"; screen.lifetime = .keepAlways; add(screen)
     }
 
