@@ -1,0 +1,9 @@
+# Corrección de la acción Registrar movimiento
+
+Petición confirmada por el usuario: modificar la propia acción de Atajos «Registrar movimiento». La acción debe solicitar **importe numérico → categoría seleccionada de las categorías creadas → concepto de texto → fecha en calendario, inicialmente hoy**. No sustituirla por «Abrir nuevo gasto» ni redirigirla al formulario de la app.
+
+La acción actual declara importe y categoría como String, lo que explica el teclado de texto y el rechazo por nombre. Conservar su identidad `AddFinanceMovementIntent` y título; cambiar importe a parámetro numérico y categoría a AppEntity persistida por UUID. La consulta ofrece las categorías existentes del usuario y tipo de movimiento, incluidas las creadas por él; no resuelve por nombre exacto. Los parámetros pendientes se solicitan en el orden indicado; cuenta y tipo siguen siendo configuración del atajo, usando la primera cuenta activa cuando no hay una seleccionada.
+
+La fecha se solicita siempre que no esté configurada, mediante el parámetro nativo de fecha de AppIntents, de día sin hora; se prepara con Date() al pedirla para evitar que se reutilice una fecha antigua. No guardar hasta terminar los cuatro campos. Validar importe positivo con máximo dos decimales, categoría/cuenta activas del usuario y fechas con las reglas existentes; registrar mediante AppModel.commit en el libro privado. Mantener ingresos/gastos y el resto de la app.
+
+La configuración de un atajo ya guardado pertenece a iOS y puede conservar tipos/valores antiguos: comprobar la compatibilidad del identificador y metadatos; explicar únicamente el ajuste real que sea necesario después de verificarlo. Las pruebas de metadatos/compilación no sustituyen ejecutar Atajos en el iPhone; no presentar un botón de prueba interno como prueba del selector de Atajos.
