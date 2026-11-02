@@ -37,8 +37,8 @@ El patrimonio incluye los saldos de cuentas archivadas: archivar retira una cuen
 ## Doble toque para añadir gastos
 
 1. Abre Atajos y crea un atajo nuevo.
-2. Busca la acción de Finanzas **Abrir nuevo gasto** para abrir el formulario; o **Registrar movimiento** para un registro con campos de entrada. Si aún no aparecen, abre Finanzas una vez y vuelve a buscar.
-3. En Registrar movimiento, fija el tipo Gasto y tu cuenta habitual. Puedes usar las acciones Pedir entrada para introducir importe, concepto y categoría, o fijar una categoría como Otros. La categoría debe existir para el tipo elegido; si falta un campo obligatorio, Atajos lo solicita antes de registrar el movimiento.
+2. Busca la acción de Finanzas **Abrir nuevo gasto**. Si aún no aparece, abre Finanzas una vez y vuelve a buscar.
+3. En la versión 1.2, esa acción abre el formulario rápido: importe con teclado decimal, concepto, categoría de gasto en un desplegable y fecha con hoy preseleccionado. Puedes cambiar la cuenta activa que aparece arriba. Si tenías preguntas y «Registrar movimiento» en tu atajo anterior, sustitúyelas por esta única acción para usar el formulario nuevo. «Registrar movimiento» se mantiene para automatizaciones existentes.
 4. Ejecuta el atajo manualmente para comprobarlo.
 5. En **Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque**, elige ese atajo. Consulta también la [guía de Apple](https://support.apple.com/en-ie/guide/shortcuts/apd897693606/ios).
 
@@ -52,7 +52,7 @@ Si aparece esa automatización en Atajos, puedes probar a enviar el importe y el
 
 ## Copias de seguridad
 
-En los ajustes de Finanzas, exporta la **copia completa JSON** a Archivos. Esa copia contiene cuentas, categorías, movimientos, transferencias, valoraciones y la zona horaria del libro. El CSV es para consultar movimientos en una hoja de cálculo; no sustituye la copia completa.
+En los ajustes de Finanzas, exporta la **copia completa JSON** a Archivos. Esa copia contiene cuentas, categorías con sus iconos, presupuestos, movimientos, transferencias, valoraciones y la zona horaria del libro. El CSV es para consultar movimientos en una hoja de cálculo; no sustituye la copia completa.
 
 La copia es legible y contiene información financiera. Guárdala en una ubicación que controles. Desde la versión 1.1 el libro también se sincroniza bajo tu usuario en Supabase, y puede recuperarse al volver a autenticarte. Cada usuario tiene sus propios datos.
 
