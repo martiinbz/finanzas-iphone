@@ -33,17 +33,17 @@ let edited = Category(id: category.id, name: category.name, kind: category.kind,
 Files: new `App/BudgetViews.swift`, `App/QuickExpenseView.swift`, `App/CategoryIcons.swift`; modify `App/SettingsViews.swift`, `App/FinanzasApp.swift`, `App/DashboardViews.swift`, `App/Intents/MovementIntents.swift`, `AppUITests/FinanzasUITests.swift`, `project.yml`.
 
 - [x] Add simulator tests exercising quick-entry fields, date today, saved category, budget editor and progress/detail, category icon save, all-movements navigation and last row clearance. Capture meaningful screenshots. Run the new tests before implementation and observe missing UI identifiers (41428674631: expected missing quickExpense/category controls; original two tests pass).
-- [ ] Put native TabView and custom menu inside a vertical container instead of overlaying child safe areas; make content reserve full menu height. Replace tab 2 with `BudgetsView` and add Home «Ver todos» navigation to `MovementsView`.
-- [ ] Implement `QuickExpenseView`: numeric decimal field, concept text field, `.menu` category picker with icon, native date picker initialized with Date(), default first active account with visible picker, create-account empty state. Use `model.commit` and existing validation. Root quick-add intent and URL open this sheet; normal + stays on MovementEditor.
-- [ ] Implement category icon label/title helpers and grid in CategoryEditor; preserve icon on rename, show icons in category lists/rows. Add budget editor by selected month, optional removal and explanatory recurrence text; list/detail use core API above. Display percentage above 100 with clipped bar and overage text.
-- [ ] Make expense amounts red and income green in entry rows and monthly totals. Redesign SummaryView with prominent totals, horizontal category bars plus percentages and prior-month deltas. Retain empty/error states and accessibility identifiers used by tests.
-- [ ] Set `MARKETING_VERSION: '1.2.0'`, `CURRENT_PROJECT_VERSION: '3'`. Update settings instructions to the quick-opening shortcut. Run full workflow and inspect compiler/test results and screenshots; fix causes before review.
+- [x] Put native TabView and custom menu inside a vertical container instead of overlaying child safe areas; make content reserve full menu height. Replace tab 2 with `BudgetsView` and add Home «Ver todos» navigation to `MovementsView`.
+- [x] Implement `QuickExpenseView`: numeric decimal field, concept text field, `.menu` category picker with icon, native date picker initialized with Date(), default first active account with visible picker, create-account empty state. Use `model.commit` and existing validation. Root quick-add intent and URL open this sheet; normal + stays on MovementEditor.
+- [x] Implement category icon label/title helpers and grid in CategoryEditor; preserve icon on rename, show icons in category lists/rows. Add budget editor by selected month, optional removal and explanatory recurrence text; list/detail use core API above. Display percentage above 100 with clipped bar and overage text.
+- [x] Make expense amounts red and income green in entry rows and monthly totals. Redesign SummaryView with prominent totals, horizontal category bars plus percentages and prior-month deltas. Retain empty/error states and accessibility identifiers used by tests.
+- [x] Set `MARKETING_VERSION: '1.2.0'`, `CURRENT_PROJECT_VERSION: '3'`. Update settings instructions to the quick-opening shortcut. Run full workflow and inspect compiler/test results and screenshots; fix causes before review.
 
 ### Task 3: Review, evidence and deliverables
 
 Files: `docs/instalacion.md`, new `docs/novedades-1.2.md`, new `docs/verificacion-1.2.md`; outputs outside repo.
 
-- [ ] Independent spec review followed by quality review; resolve all confirmed issues and rerun affected checks.
-- [ ] Download successful workflow artifact with `gh run download RUN_ID -n Finanzas-iPhone -D artifacts/v1.2` and inspect actual screenshots.
-- [ ] Inspect IPA zip/Info.plist version, bundle identifier, architecture and Release fixture exclusion. Copy to `outputs/Finanzas-1.2.0.ipa` and export source archive `outputs/Finanzas-1.2-codigo-fuente.zip`.
-- [ ] Document exact test evidence and physical-device limitations. Deliver IPA, short changes and the single Atajos action replacement needed for existing shortcuts.
+- [x] Independent spec review followed by quality review; resolve all confirmed issues and rerun affected checks.
+- [x] Download successful workflow artifact with `gh run download RUN_ID -n Finanzas-iPhone -D artifacts/v1.2` and inspect actual screenshots.
+- [x] Inspect IPA zip/Info.plist version, bundle identifier, architecture and Release fixture exclusion. Copy to `outputs/Finanzas-1.2.0.ipa` and export source archive `outputs/Finanzas-1.2-codigo-fuente.zip`.
+- [x] Document exact test evidence and physical-device limitations. Deliver IPA, short changes and the single Atajos action replacement needed for existing shortcuts.

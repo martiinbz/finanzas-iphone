@@ -60,4 +60,4 @@ Antes de desinstalar, cambiar el método de firma o restaurar una copia, exporta
 
 ## Verificación pendiente en dispositivo
 
-La verificación actual de la versión 1.1 está en `verificacion-sincronizacion.md`; `verificacion.md` conserva los resultados de 1.0. Hasta probar el teléfono no se consideran verificadas la firma e instalación con SideStore, el registro y el correo reales, la recuperación tras reinstalar, la renovación semanal, el doble toque ni Wallet.
+La verificación de 1.2 está en [verificacion-1.2.md](verificacion-1.2.md); las evidencias anteriores se conservan en `verificacion-sincronizacion.md` y `verificacion.md`. El usuario ha confirmado la instalación y el doble toque de la versión anterior. La instalación de 1.2 y el atajo actualizado deben comprobarse en el teléfono; las pruebas de simulador no sustituyen la firma de SideStore, el correo real, la recuperación tras reinstalar, la renovación ni Wallet.

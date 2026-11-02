@@ -45,7 +45,7 @@ Cada usuario comienza con su propio libro o descarga el que tenga guardado en Su
 
 ## Estado
 
-El estado de la versión 1.1 se documenta en [verificacion-sincronizacion.md](docs/verificacion-sincronizacion.md); la verificación histórica de 1.0 permanece en [verificacion.md](docs/verificacion.md). Una compilación satisfactoria no sustituye la instalación, el registro por correo, la renovación de firma ni Atajos en el iPhone del usuario.
+La versión 1.2 tiene 39 pruebas de lógica/persistencia y siete de interfaz aprobadas: [verificación 1.2](docs/verificacion-1.2.md). La evidencia anterior de usuarios y servidor está en [verificacion-sincronizacion.md](docs/verificacion-sincronizacion.md); la de 1.0 permanece en [verificacion.md](docs/verificacion.md). Una compilación satisfactoria no sustituye la instalación, el registro por correo, la renovación de firma ni Atajos en el iPhone del usuario.
 
 El usuario ha elegido probar primero con el correo de su equipo de Supabase. No se ha conectado SMTP externo: antes de admitir otros correos debe configurarse ese servicio. No se han desactivado la confirmación de correo ni los controles de acceso.
 
