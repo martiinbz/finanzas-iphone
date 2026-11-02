@@ -54,9 +54,9 @@ struct SettingsView: View {
                 }
                 if model.loadFailure == nil { Section { NavigationLink("Gestionar categorías") { CategoriesView() } } }
                 Section("Registro rápido con Atajos") {
-                    Text("1. Abre Atajos y crea un atajo.\n2. Añade solo la acción Abrir nuevo gasto de Finanzas.\n3. En Ajustes → Accesibilidad → Tocar → Tocar atrás → Tocar dos veces, elige tu atajo.")
-                    Text("Si tu atajo antiguo pregunta por importe, concepto o categoría, reemplaza esas preguntas por la única acción Abrir nuevo gasto. El registro se completa en la app.").font(.subheadline)
-                    Text("También puedes abrir el formulario con misfinanzas://new-expense.").font(.caption).foregroundStyle(.secondary)
+                    Text("1. Abre Atajos y utiliza Registrar movimiento de Finanzas.\n2. Configura tipo y cuenta; deja sin fijar importe, categoría, concepto y fecha para que la acción los pida en ese orden, con importe numérico, categoría seleccionable y fecha de calendario.\n3. En Ajustes → Accesibilidad → Tocar → Tocar atrás → Tocar dos veces, elige tu atajo.")
+                    Text("La categoría se elige entre las existentes: no necesitas escribir su nombre exacto. La fecha se prepara con el día actual.").font(.subheadline)
+                    Text("Abrir nuevo gasto y misfinanzas://new-expense son alternativas que abren el formulario de la app.").font(.caption).foregroundStyle(.secondary)
                     Text("Wallet · Experimental").font(.headline)
                     Text("Si tu iPhone ofrece una automatización de transacción de Wallet, comprueba qué campos entrega antes de conectarla a la acción. Wallet no proporciona aquí un historial bancario ni garantiza el importe. Revisa cada registro y evita ejecutar dos automatizaciones para el mismo pago.").font(.subheadline).foregroundStyle(.secondary)
                 }

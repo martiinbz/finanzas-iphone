@@ -16,7 +16,7 @@ assert action['title']['key'] == 'Registrar movimiento'
 parameters = {p['name']: p for p in action['parameters']}
 failures = []
 amount = parameters['amount']['valueType'].get('primitive', {}).get('wrapper', {}).get('typeIdentifier')
-if amount not in (1, 2, 3):
+if amount != 7:  # Xcode's generated primitive identifier for a native Swift Double.
     failures.append(f'amount must be numeric, actual primitive type={amount}')
 category = parameters['category']['valueType'].get('entity', {}).get('wrapper', {}).get('typeName')
 if category != 'FinanceCategoryEntity':
@@ -39,3 +39,4 @@ if failures:
     sys.exit(1)
 print('PASS: Registrar movimiento exposes numeric amount, dynamic category entity, concept, date-only input in requested order')
 print('Amount type:', amount, 'Date options:', parameters['date']['typeSpecificMetadata'])
+print('Numeric field options:', parameters['amount']['typeSpecificMetadata'])
