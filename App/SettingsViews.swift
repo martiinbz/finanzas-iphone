@@ -53,8 +53,9 @@ struct SettingsView: View {
                 }
                 if model.loadFailure == nil { Section { NavigationLink("Gestionar categorías") { CategoriesView() } } }
                 Section("Registro rápido con Atajos") {
-                    Text("1. Abre Atajos y crea un atajo.\n2. Añade la acción de Finanzas para registrar un movimiento y elige tipo, cuenta y categoría. Usa «Preguntar cada vez» para importe y concepto.\n3. En Ajustes → Accesibilidad → Tocar → Tocar atrás → Tocar dos veces, elige tu atajo.")
-                    Text("También puedes abrir el formulario de gasto con la acción Abrir URL y misfinanzas://new-expense.").font(.subheadline)
+                    Text("1. Abre Atajos y crea un atajo.\n2. Añade solo la acción Abrir nuevo gasto de Finanzas.\n3. En Ajustes → Accesibilidad → Tocar → Tocar atrás → Tocar dos veces, elige tu atajo.")
+                    Text("Si tu atajo antiguo pregunta por importe, concepto o categoría, reemplaza esas preguntas por la única acción Abrir nuevo gasto. El registro se completa en la app.").font(.subheadline)
+                    Text("También puedes abrir el formulario con misfinanzas://new-expense.").font(.caption).foregroundStyle(.secondary)
                     Text("Wallet · Experimental").font(.headline)
                     Text("Si tu iPhone ofrece una automatización de transacción de Wallet, comprueba qué campos entrega antes de conectarla a la acción. Wallet no proporciona aquí un historial bancario ni garantiza el importe. Revisa cada registro y evita ejecutar dos automatizaciones para el mismo pago.").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -125,7 +126,7 @@ struct CategoriesView: View {
             ForEach([EntryKind.expense, EntryKind.income]) { kind in
                 Section(kind == .expense ? "Gastos" : "Ingresos") {
                     ForEach(model.ledger.categories.filter { $0.kind == kind }) { category in
-                        Button(category.name) { selected = category }.foregroundStyle(.primary)
+                        Button { selected = category } label: { CategoryLabel(category: category) }.foregroundStyle(.primary).accessibilityIdentifier("category-" + category.name)
                             .swipeActions { Button("Eliminar", role: .destructive) { deleting = category } }
                     }
                 }
@@ -146,25 +147,52 @@ struct CategoryEditor: View {
     private let original: FinanceCore.Category?
     @State private var name: String
     @State private var kind: EntryKind
+    @State private var icon: CategoryIcon
     @State private var failure: String?
-    init(category: FinanceCore.Category? = nil) { original = category; _name = State(initialValue: category?.name ?? ""); _kind = State(initialValue: category?.kind ?? .expense) }
+    init(category: FinanceCore.Category? = nil) {
+        original = category
+        _name = State(initialValue: category?.name ?? "")
+        _kind = State(initialValue: category?.kind ?? .expense)
+        _icon = State(initialValue: category?.resolvedIcon ?? .tag)
+    }
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Nombre", text: $name)
+                TextField("Nombre", text: $name).accessibilityIdentifier("categoryName")
                 if original == nil { Picker("Tipo", selection: $kind) { Text("Gasto").tag(EntryKind.expense); Text("Ingreso").tag(EntryKind.income) } }
+                Section("Icono") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 12) {
+                        ForEach(CategoryIcon.allCases) { choice in
+                            Button { icon = choice } label: {
+                                VStack(spacing: 7) {
+                                    Image(systemName: choice.rawValue).font(.title2)
+                                    Text(choice.title).font(.caption).lineLimit(1).minimumScaleFactor(0.6)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 64)
+                                .foregroundStyle(icon == choice ? Color.financeGreen : Color.primary)
+                                .background(icon == choice ? Color.financeGreen.opacity(0.15) : Color.secondary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+                                .overlay { RoundedRectangle(cornerRadius: 10).stroke(icon == choice ? Color.financeGreen : Color.clear, lineWidth: 2) }
+                            }.buttonStyle(.plain)
+                                .accessibilityLabel(choice.title).accessibilityIdentifier("icon-" + choice.rawValue)
+                                .accessibilityAddTraits(icon == choice ? .isSelected : [])
+                        }
+                    }
+                }
                 if let failure { Text(failure).foregroundStyle(.red) }
-            }.navigationTitle(original == nil ? "Nueva categoría" : "Renombrar categoría")
+            }.navigationTitle(original == nil ? "Nueva categoría" : "Editar categoría")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") {
-                        do { let category = FinanceCore.Category(id: original?.id ?? UUID(), name: name.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind); try model.commit { try $0.upsert(category) }; dismiss() }
-                        catch { failure = error.localizedDescription }
-                    }
+                        do {
+                            // Retain legacy nil icons on a rename; the presentation resolves nil to tag.
+                            let savedIcon: CategoryIcon? = original != nil && icon == original?.resolvedIcon ? original?.icon : icon
+                            let category = FinanceCore.Category(id: original?.id ?? UUID(), name: name.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind, icon: savedIcon)
+                            try model.commit { try $0.upsert(category) }; dismiss()
+                        } catch { failure = error.localizedDescription }
+                    }.accessibilityIdentifier("saveCategory")
                 }
             }
         }
     }
 }
-

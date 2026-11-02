@@ -5,6 +5,7 @@ import FinanceCore
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     let today: Date
+    let onQuickExpense: () -> Void
     @State private var months = 1
     @State private var creatingAccount = false
     @State private var selectedEntry: Entry?
@@ -19,6 +20,8 @@ struct HomeView: View {
                         Text("Incluye todas tus cuentas, también las archivadas.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                Button("Nuevo gasto rápido", systemImage: "plus.circle.fill", action: onQuickExpense)
+                    .buttonStyle(.borderedProminent).accessibilityIdentifier("quickExpense")
                 if model.ledger.accounts.isEmpty {
                     ContentUnavailableView {
                         Label("Tu dinero, con claridad", systemImage: "leaf")
@@ -40,10 +43,14 @@ struct HomeView: View {
                     }
                 }
                 MonthlyTotals(month: today)
-                Text("Últimos movimientos").font(.title3.bold())
+                HStack {
+                    Text("Últimos movimientos").font(.title3.bold())
+                    Spacer()
+                    NavigationLink("Ver todos") { MovementsView().navigationTitle("Movimientos") }.font(.subheadline).accessibilityIdentifier("allMovements")
+                }
                 if model.ledger.entries.isEmpty { Text("Tus movimientos aparecerán aquí.").foregroundStyle(.secondary) }
                 ForEach(Array(model.ledger.entries.sorted { $0.date > $1.date }.prefix(5))) { entry in
-                    Button { selectedEntry = entry } label: { EntryRow(entry: entry) }.buttonStyle(.plain)
+                    Button { selectedEntry = entry } label: { EntryRow(entry: entry) }.buttonStyle(.plain).accessibilityIdentifier("entry-" + entry.concept)
                 }
             }.padding()
         }.background(Color.financeGreen.opacity(0.025))
@@ -67,46 +74,7 @@ struct MonthlyTotals: View {
     private func total(_ title: String, value: Int64, id: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(title, systemImage: icon).font(.caption).foregroundStyle(.secondary)
-            Text(Money.format(value)).font(.title3.bold()).accessibilityIdentifier(id)
+            Text(Money.format(value)).font(.title3.bold()).foregroundStyle(id == "monthlyIncome" ? Color.financeGreen : Color.red).accessibilityIdentifier(id)
         }.frame(maxWidth: .infinity, alignment: .leading).padding().background(Color.financeGreen.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
-    }
-}
-struct SummaryView: View {
-    @EnvironmentObject private var model: AppModel
-    @State private var month = Date()
-    var body: some View {
-        List {
-            MonthPicker(month: $month)
-            switch Result(catching: { try model.ledger.summary(month: month) }) {
-            case .failure(let error): Text("No disponible: \(error.localizedDescription)").foregroundStyle(.red)
-            case .success(let summary):
-                Section("Este mes") {
-                    LabeledContent("Ingresos") { Text(Money.format(summary.income)).accessibilityIdentifier("monthlyIncome") }
-                    LabeledContent("Gastos") { Text(Money.format(summary.expenses)).accessibilityIdentifier("monthlyExpenses") }
-                    LabeledContent("Balance", value: Money.format(summary.balance))
-                    Text("El balance excluye transferencias y valoraciones.").font(.caption).foregroundStyle(.secondary)
-                }
-                Section("Comparación con el mes anterior") {
-                    if let previousMonth = model.ledger.calendar.date(byAdding: .month, value: -1, to: month) {
-                        switch Result(catching: { try model.ledger.summary(month: previousMonth) }) {
-                        case .success(let previous):
-                            LabeledContent("Variación de ingresos", value: Money.format(summary.income - previous.income))
-                            LabeledContent("Variación de gastos", value: Money.format(summary.expenses - previous.expenses))
-                        case .failure(let error): Text("No disponible: \(error.localizedDescription)").foregroundStyle(.red)
-                        }
-                    }
-                }
-                Section("Gastos por categoría") {
-                    if summary.expensesByCategory.isEmpty { Text("No hay gastos este mes.").foregroundStyle(.secondary) }
-                    else {
-                        let categories = model.ledger.categories.filter { summary.expensesByCategory[$0.id] != nil }.sorted { (summary.expensesByCategory[$0.id] ?? 0) > (summary.expensesByCategory[$1.id] ?? 0) }
-                        Chart(categories) { category in
-                            BarMark(x: .value("Euros", Double(summary.expensesByCategory[category.id] ?? 0) / 100), y: .value("Categoría", category.name)).foregroundStyle(Color.financeGreen.gradient)
-                        }.frame(height: max(150, CGFloat(categories.count) * 38)).accessibilityLabel("Gastos por categoría")
-                        ForEach(categories) { category in LabeledContent(category.name, value: Money.format(summary.expensesByCategory[category.id] ?? 0)) }
-                    }
-                }
-            }
-        }
     }
 }

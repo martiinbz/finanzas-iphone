@@ -24,13 +24,13 @@ struct MovementsView: View {
                 }
                 Picker("Categoría", selection: $categoryID) {
                     Text("Todas").tag(nil as UUID?)
-                    ForEach(model.ledger.categories) { Text($0.name).tag(Optional($0.id)) }
+                    ForEach(model.ledger.categories) { CategoryLabel(category: $0).tag(Optional($0.id)) }
                 }
             }
             Section("Movimientos") {
                 if entries.isEmpty { Text("Sin movimientos con estos filtros.").foregroundStyle(.secondary) }
                 ForEach(entries) { entry in
-                    Button { selectedEntry = entry } label: { EntryRow(entry: entry) }.buttonStyle(.plain)
+                    Button { selectedEntry = entry } label: { EntryRow(entry: entry) }.buttonStyle(.plain).accessibilityIdentifier("entry-" + entry.concept)
                 }
             }
         }.sheet(item: $selectedEntry) { MovementEditor(entry: $0) }
@@ -93,7 +93,7 @@ struct MovementEditor: View {
                         if kind == .expense || kind == .income {
                             Picker("Categoría", selection: $categoryID) {
                                 Text("Selecciona una categoría").tag(nil as UUID?)
-                                ForEach(categories) { Text($0.name).tag(Optional($0.id)) }
+                                ForEach(categories) { CategoryLabel(category: $0).tag(Optional($0.id)) }
                             }
                         }
                         DatePicker("Fecha", selection: $date, displayedComponents: .date)
