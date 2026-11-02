@@ -23,6 +23,7 @@ struct FinanceRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = 0
     @State private var adding = false
+    @StateObject private var presentations = FinancePresentations()
     @State private var quickAdding = false
     @State private var quickSession = UUID()
     @State private var settings = false
@@ -40,7 +41,7 @@ struct FinanceRootView: View {
             } else {
                 VStack(spacing: 0) {
                     TabView(selection: $tab) {
-                        page("Inicio") { HomeView(today: today, onQuickExpense: openQuickExpense) }.tabItem { Label("Inicio", systemImage: "house") }.tag(0)
+                        page("Inicio") { HomeView(today: today, onQuickExpense: requestQuickExpense) }.tabItem { Label("Inicio", systemImage: "house") }.tag(0)
                         page("Cuentas") { AccountsView(today: today) }.tabItem { Label("Cuentas", systemImage: "creditcard") }.tag(1)
                         page("Presupuestos") { BudgetsView() }.tabItem { Label("Presupuestos", systemImage: "chart.bar") }.tag(2)
                         page("Resumen") { SummaryView() }.tabItem { Label("Resumen", systemImage: "chart.pie") }.tag(3)
@@ -59,23 +60,29 @@ struct FinanceRootView: View {
             }
         }
         .id(model.user?.id)
-        .sheet(isPresented: $adding) { MovementEditor().environmentObject(model) }
-        .sheet(isPresented: $quickAdding) { QuickExpenseView().id(quickSession).environmentObject(model) }
-        .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }
+        .sheet(isPresented: $adding, onDismiss: presentations.didDismiss) { MovementEditor().financialSheet().environmentObject(model) }
+        .sheet(isPresented: $quickAdding, onDismiss: presentations.didDismiss) { QuickExpenseView().financialSheet(quickExpense: true).id(quickSession).environmentObject(model) }
+        .sheet(isPresented: $settings, onDismiss: presentations.didDismiss) { SettingsView().financialSheet().environmentObject(model) }
         .alert("No se pudo guardar", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) { Button("Aceptar") { model.errorMessage = nil } } message: { Text(model.errorMessage ?? "") }
         .onAppear { consumeQuickAdd() }
         .onOpenURL { url in
             guard url.scheme == "misfinanzas" else { return }
             if url.host == "auth" {
-                adding = false; quickAdding = false; settings = false
+                presentations.cancelPending(); adding = false; quickAdding = false; settings = false
                 Task { await model.handleAuthURL(url) }
             } else if url.host == "new-expense", model.user != nil, model.isReady, !model.passwordRecovery, model.syncStatus != .conflict {
-                openQuickExpense()
+                requestQuickExpense()
             }
         }
-        .onChange(of: model.user?.id) { _, _ in adding = false; quickAdding = false; settings = false; tab = 0 }
-        .onChange(of: model.passwordRecovery) { _, recovery in if recovery { adding = false; quickAdding = false; settings = false } }
-        .onChange(of: model.syncStatus) { _, status in if status == .conflict { adding = false; quickAdding = false; settings = false } }
+        .onChange(of: model.user?.id) { _, _ in presentations.cancelPending(); adding = false; quickAdding = false; settings = false; tab = 0 }
+        .onChange(of: model.passwordRecovery) { _, recovery in if recovery { presentations.cancelPending(); adding = false; quickAdding = false; settings = false } }
+        .onChange(of: model.syncStatus) { _, status in if status == .conflict { presentations.cancelPending(); adding = false; quickAdding = false; settings = false } }
+        .environmentObject(presentations)
+        .onChange(of: presentations.readyRequest) { _, request in
+            guard request != nil else { return }
+            guard model.user != nil, model.isReady, !model.passwordRecovery, model.syncStatus != .conflict else { presentations.cancelPending(); return }
+            openQuickExpense()
+        }
         .onChange(of: model.quickAddRequested) { _, _ in consumeQuickAdd() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { today = Date(); consumeQuickAdd() } }
         .task(id: scenePhase) {
@@ -89,7 +96,11 @@ struct FinanceRootView: View {
     private func consumeQuickAdd() {
         guard model.quickAddRequested else { return }
         model.quickAddRequested = false
-        if model.user != nil, model.isReady, !model.passwordRecovery, model.syncStatus != .conflict { openQuickExpense() }
+        if model.user != nil, model.isReady, !model.passwordRecovery, model.syncStatus != .conflict { requestQuickExpense() }
+    }
+    private func requestQuickExpense() {
+        guard !quickAdding else { return }
+        presentations.requestQuickExpense()
     }
     private func openQuickExpense() {
         quickSession = UUID()

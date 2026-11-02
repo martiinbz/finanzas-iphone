@@ -4,6 +4,7 @@ import FinanceCore
 
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var presentations: FinancePresentations
     let today: Date
     let onQuickExpense: () -> Void
     @State private var months = 1
@@ -54,8 +55,8 @@ struct HomeView: View {
                 }
             }.padding()
         }.background(Color.financeGreen.opacity(0.025))
-        .sheet(isPresented: $creatingAccount) { AccountEditor() }
-        .sheet(item: $selectedEntry) { MovementEditor(entry: $0) }
+        .sheet(isPresented: $creatingAccount, onDismiss: presentations.didDismiss) { AccountEditor().financialSheet() }
+        .sheet(item: $selectedEntry, onDismiss: presentations.didDismiss) { MovementEditor(entry: $0).financialSheet() }
     }
 }
 struct MonthlyTotals: View {

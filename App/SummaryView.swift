@@ -23,16 +23,6 @@ struct SummaryView: View {
                     LabeledContent("Balance", value: Money.format(summary.balance)).font(.headline)
                     Text("Ingresos menos gastos. Excluye transferencias y valoraciones.").font(.caption).foregroundStyle(.secondary)
                 }
-                Section("Comparación con el mes anterior") {
-                    if let previousMonth = model.ledger.calendar.date(byAdding: .month, value: -1, to: month) {
-                        switch Result(catching: { try model.ledger.summary(month: previousMonth) }) {
-                        case .success(let previous):
-                            change("Ingresos", current: summary.income, previous: previous.income, color: .financeGreen)
-                            change("Gastos", current: summary.expenses, previous: previous.expenses, color: .red)
-                        case .failure(let error): Text("No disponible: \(error.localizedDescription)").foregroundStyle(.red)
-                        }
-                    }
-                }
                 Section("Gastos por categoría") {
                     if summary.expensesByCategory.isEmpty { Text("No hay gastos este mes.").foregroundStyle(.secondary) }
                     else {
@@ -51,6 +41,16 @@ struct SummaryView: View {
                                     .accessibilityLabel("Proporción de gastos en " + category.name)
                                     .accessibilityValue("\(percentageText(fraction * 100)) por ciento")
                             }.padding(.vertical, 6)
+                        }
+                    }
+                }
+                Section("Comparación con el mes anterior") {
+                    if let previousMonth = model.ledger.calendar.date(byAdding: .month, value: -1, to: month) {
+                        switch Result(catching: { try model.ledger.summary(month: previousMonth) }) {
+                        case .success(let previous):
+                            change("Ingresos", current: summary.income, previous: previous.income, color: .financeGreen)
+                            change("Gastos", current: summary.expenses, previous: previous.expenses, color: .red)
+                        case .failure(let error): Text("No disponible: \(error.localizedDescription)").foregroundStyle(.red)
                         }
                     }
                 }

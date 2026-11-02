@@ -124,6 +124,7 @@ struct CloudLoadingView: View {
 
 struct SyncConflictView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var presentations: FinancePresentations
     @State private var choice: Bool?
     @State private var confirm = false
     @State private var busy = false
@@ -145,7 +146,7 @@ struct SyncConflictView: View {
                 if let failure { Text(failure).foregroundStyle(.red) }
             }.navigationTitle("Resolver conflicto")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Ajustes") { settings = true } } }
-            .sheet(isPresented: $settings) { SettingsView() }
+            .sheet(isPresented: $settings, onDismiss: presentations.didDismiss) { SettingsView().financialSheet() }
             .confirmationDialog("¿Usar esta versión?", isPresented: $confirm, titleVisibility: .visible) {
                 Button(choice == true ? "Conservar versión local" : "Usar versión del servidor", role: .destructive) {
                     guard let choice else { return }; busy = true

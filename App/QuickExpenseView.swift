@@ -39,6 +39,7 @@ struct CategoryLabel: View {
 
 struct QuickExpenseView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var presentations: FinancePresentations
     @Environment(\.dismiss) private var dismiss
     @State private var accountID: UUID?
     @State private var categoryID: UUID?
@@ -97,8 +98,13 @@ struct QuickExpenseView: View {
                 }
             }
             .onAppear { selectDefaults() }
+            .onChange(of: amount) { _, _ in failure = nil }
+            .onChange(of: concept) { _, _ in failure = nil }
+            .onChange(of: categoryID) { _, _ in failure = nil }
+            .onChange(of: accountID) { _, _ in failure = nil }
+            .onChange(of: date) { _, _ in failure = nil }
             .onChange(of: model.ledger.accounts) { _, _ in selectDefaults() }
-            .sheet(isPresented: $creatingAccount) { AccountEditor() }
+            .sheet(isPresented: $creatingAccount, onDismiss: presentations.didDismiss) { AccountEditor().financialSheet() }
         }
     }
     private func selectDefaults() {

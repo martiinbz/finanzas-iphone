@@ -117,6 +117,7 @@ struct SettingsView: View {
 }
 struct CategoriesView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var presentations: FinancePresentations
     @State private var selected: FinanceCore.Category?
     @State private var creating = false
     @State private var deleting: FinanceCore.Category?
@@ -134,8 +135,8 @@ struct CategoriesView: View {
             Button("Nueva categoría", systemImage: "plus") { creating = true }
             if let failure { Text(failure).foregroundStyle(.red) }
         }.navigationTitle("Categorías")
-        .sheet(item: $selected) { CategoryEditor(category: $0) }
-        .sheet(isPresented: $creating) { CategoryEditor() }
+        .sheet(item: $selected, onDismiss: presentations.didDismiss) { CategoryEditor(category: $0).financialSheet() }
+        .sheet(isPresented: $creating, onDismiss: presentations.didDismiss) { CategoryEditor().financialSheet() }
         .confirmationDialog("¿Eliminar esta categoría?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             Button("Eliminar", role: .destructive) { if let deleting { do { try model.commit { try $0.deleteCategory(deleting.id) }; failure = nil } catch { failure = error.localizedDescription } }; deleting = nil }
         } message: { Text("Las categorías utilizadas se conservan. Reasigna sus movimientos antes de eliminarlas.") }
