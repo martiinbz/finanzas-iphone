@@ -4,6 +4,8 @@ App nativa de finanzas personales para iPhone, en español, con usuarios privado
 
 La versión 1.1 añade acceso por correo y contraseña, recuperación, cachés separadas por usuario, guardado remoto con revisiones, reintentos y resolución explícita de conflictos. [Uso de usuarios y recuperación](docs/uso-usuarios.md).
 
+La versión 1.2 incorpora presupuestos recurrentes por categoría, iconos seleccionables, formulario rápido con teclado decimal y categoría desplegable, importes en rojo/verde y resumen visual. [Novedades y cambio del atajo](docs/novedades-1.2.md).
+
 ## Uso personal
 
 El proyecto genera un IPA sin firmar para firmar e instalar con SideStore. No se publica en la App Store ni necesita credenciales bancarias. Consulta la [guía de instalación desde Windows](docs/instalacion.md).
@@ -32,10 +34,10 @@ xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -configuration Debug -sd
 Las pruebas de interfaz necesitan un simulador de iPhone disponible:
 
 ```sh
-xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO test
+xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -destination 'platform=iOS Simulator,name=Finanzas-iPhone14' CODE_SIGNING_ALLOWED=NO test
 ```
 
-Puedes sustituir el nombre por uno de los dispositivos que muestre `xcrun simctl list devices available`. El flujo de GitHub Actions selecciona un iPhone disponible automáticamente y compila también para dispositivo real.
+Puedes sustituir el nombre por uno de los dispositivos que muestre `xcrun simctl list devices available`. El flujo de GitHub Actions crea un simulador de iPhone 14 con un runtime iOS disponible y compila también para dispositivo real.
 
 ## Datos y copias
 
