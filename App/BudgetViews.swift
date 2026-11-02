@@ -109,6 +109,7 @@ struct BudgetEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                PendingQuickExpenseNotice()
                 Section {
                     TextField("Límite mensual en euros", text: $amount).keyboardType(.decimalPad).accessibilityIdentifier("budgetAmount")
                 } footer: {

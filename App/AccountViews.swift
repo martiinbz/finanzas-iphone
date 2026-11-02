@@ -91,6 +91,7 @@ struct AccountEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                PendingQuickExpenseNotice()
                 TextField("Nombre de la cuenta", text: $name).accessibilityIdentifier("accountName")
                 Picker("Tipo", selection: $kind) { ForEach(AccountType.allCases) { Text($0.title).tag($0) } }
                 TextField("Saldo inicial en euros", text: $amount).keyboardType(.numbersAndPunctuation).accessibilityIdentifier("openingBalance")

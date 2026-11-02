@@ -29,16 +29,20 @@ private struct FinancialSheetModifier: ViewModifier {
     var quickExpense: Bool
     func body(content: Content) -> some View {
         content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if presentations.pendingQuickExpense {
-                    Text("Nuevo gasto pendiente. Guarda o cancela el formulario, o cierra esta pantalla, para continuar.")
-                        .font(.caption).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding().background(Color.financeGreen.opacity(0.1))
-                        .accessibilityIdentifier("pendingQuickExpense")
-                }
-            }
             .onAppear { presentations.register(registrationID, quickExpense: quickExpense) }
             .onDisappear { presentations.unregister(registrationID) }
+    }
+}
+/// A native form row keeps the pending notice clear of navigation controls.
+struct PendingQuickExpenseNotice: View {
+    @EnvironmentObject private var presentations: FinancePresentations
+    var body: some View {
+        if presentations.pendingQuickExpense {
+            Text("Nuevo gasto pendiente. Guarda o cancela el formulario, o cierra esta pantalla, para continuar.")
+                .font(.caption).padding(.vertical, 4)
+                .listRowBackground(Color.financeGreen.opacity(0.1))
+                .accessibilityIdentifier("pendingQuickExpense")
+        }
     }
 }
 extension View {

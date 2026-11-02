@@ -210,6 +210,7 @@ final class FinanzasUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["pendingQuickExpense"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["movementAmount"].value as? String, "23")
         XCTAssertEqual(app.textFields["movementConcept"].value as? String, "Borrador protegido")
+        capture(app, "Gasto-pendiente-controles-iPhone-1.2")
         app.buttons["Cancelar"].tap()
         XCTAssertTrue(app.textFields["quickAmount"].waitForExistence(timeout: 5))
         app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText("17")

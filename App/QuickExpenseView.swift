@@ -60,6 +60,7 @@ struct QuickExpenseView: View {
     var body: some View {
         NavigationStack {
             Form {
+                PendingQuickExpenseNotice()
                 #if DEBUG
                 QuickExpenseRouteTestButton()
                 #endif

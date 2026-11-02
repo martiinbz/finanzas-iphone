@@ -27,6 +27,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                PendingQuickExpenseNotice()
                 Section("Tu cuenta") {
                     Text(model.user?.email ?? "").textSelection(.enabled)
                     LabeledContent("Estado", value: model.syncDescription)
@@ -124,6 +125,7 @@ struct CategoriesView: View {
     @State private var failure: String?
     var body: some View {
         List {
+            PendingQuickExpenseNotice()
             ForEach([EntryKind.expense, EntryKind.income]) { kind in
                 Section(kind == .expense ? "Gastos" : "Ingresos") {
                     ForEach(model.ledger.categories.filter { $0.kind == kind }) { category in
@@ -159,6 +161,7 @@ struct CategoryEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                PendingQuickExpenseNotice()
                 TextField("Nombre", text: $name).accessibilityIdentifier("categoryName")
                 if original == nil { Picker("Tipo", selection: $kind) { Text("Gasto").tag(EntryKind.expense); Text("Ingreso").tag(EntryKind.income) } }
                 Section("Icono") {
