@@ -7,6 +7,11 @@ public enum FinanceError: LocalizedError, Equatable {
 
 public enum Money {
     public static let maximum: Int64 = 1_000_000_000_000
+    /// Native Shortcuts numeric fields use Double; validate their decimal representation without rounding.
+    public static func parse(_ value: Double) throws -> Int64 {
+        guard value.isFinite else { throw FinanceError.invalid("Introduce un importe válido y positivo.") }
+        return try parse(String(value))
+    }
     /// Accepts Spanish grouping/decimal commas and ungrouped decimal dots. Never uses floating point.
     public static func parse(_ text: String) throws -> Int64 {
         let s = text.trimmingCharacters(in: .whitespacesAndNewlines)

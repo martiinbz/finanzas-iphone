@@ -36,6 +36,44 @@ struct FinanceAccountQuery: EntityQuery {
     }
 }
 
+struct FinanceCategoryEntity: AppEntity {
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Categoría")
+    static var defaultQuery = FinanceCategoryQuery()
+    var id: UUID
+    var name: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+struct FinanceCategoryQuery: EntityQuery {
+    @IntentParameterDependency<AddFinanceMovementIntent>(\.$kind) var intent
+
+    @MainActor
+    func entities(for identifiers: [UUID]) async throws -> [FinanceCategoryEntity] {
+        try available().filter { identifiers.contains($0.id) }
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [FinanceCategoryEntity] { try available() }
+
+    @MainActor
+    private func available() throws -> [FinanceCategoryEntity] {
+        let model = try shortcutModel()
+        let kind: EntryKind = intent?.kind == .income ? .income : .expense
+        return model.ledger.categories.filter { $0.kind == kind }.map {
+            FinanceCategoryEntity(id: $0.id, name: $0.name)
+        }
+    }
+}
+
+@MainActor
+private func shortcutModel(owner: UUID? = nil) throws -> AppModel {
+    let model = AppModel.shared
+    guard let user = model.user, model.isReady, !model.passwordRecovery,
+          model.loadFailure == nil, model.syncStatus != .conflict,
+          owner == nil || owner == user.id else { throw AppStorageError.unavailable }
+    return model
+}
+
 /// Foreground execution avoids a second process writing the JSON database.
 struct AddFinanceMovementIntent: AppIntent {
     static var title: LocalizedStringResource = "Registrar movimiento"
@@ -43,40 +81,82 @@ struct AddFinanceMovementIntent: AppIntent {
     static var openAppWhenRun: Bool = true
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
+    @Parameter(title: "Importe en euros", description: "Importe positivo con un máximo de dos decimales.", controlStyle: .field) var amount: Double?
+    @Parameter(title: "Categoría") var category: FinanceCategoryEntity?
+    @Parameter(title: "Concepto") var concept: String?
+    @Parameter(title: "Fecha", kind: .date) var date: Date?
+    @Parameter(title: "Cuenta") var account: FinanceAccountEntity?
     @Parameter(title: "Tipo", default: .expense) var kind: ShortcutMovementKind
-    @Parameter(title: "Importe en euros", description: "Por ejemplo, 12,50. Siempre positivo.") var amount: String
-    @Parameter(title: "Cuenta") var account: FinanceAccountEntity
-    @Parameter(title: "Categoría", description: "Nombre de una categoría del tipo elegido.") var category: String
-    @Parameter(title: "Concepto") var concept: String
-    @Parameter(title: "Fecha") var date: Date?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Registrar \(\.$kind) de \(\.$amount) en \(\.$account): \(\.$concept)") {
+        Summary("Registrar movimiento") {
+            \.$amount
             \.$category
+            \.$concept
             \.$date
+            \.$account
+            \.$kind
         }
     }
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let model = AppModel.shared
-        guard model.user != nil, model.isReady, !model.passwordRecovery, model.loadFailure == nil else { throw AppStorageError.unavailable }
-        let cents = try Money.parse(amount)
+        let model = try shortcutModel()
+        let owner = model.user!.id
         let entryKind: EntryKind = kind == .income ? .income : .expense
-        guard model.ledger.accounts.contains(where: { $0.id == account.id && !$0.isArchived }) else {
+        guard let selectedAccount = account ?? model.ledger.accounts.first(where: { !$0.isArchived }).map({ FinanceAccountEntity(id: $0.id, name: $0.name) }) else {
+            throw ShortcutInputError.message("Crea primero una cuenta activa en Finanzas.")
+        }
+
+        // Optional parameters prevent automatic text resolution. Ask explicitly in the user's order.
+        let resolvedAmount: Double
+        if let amount { resolvedAmount = amount }
+        else { resolvedAmount = try await $amount.requestValue("¿Cuál es el importe en euros?") }
+        let cents: Int64
+        do { cents = try Money.parse(resolvedAmount) }
+        catch { throw $amount.needsValueError("Introduce un importe positivo con un máximo de dos decimales.") }
+        amount = resolvedAmount
+        _ = try shortcutModel(owner: owner)
+
+        let choices = model.ledger.categories.filter { $0.kind == entryKind }.map {
+            FinanceCategoryEntity(id: $0.id, name: $0.name)
+        }
+        guard !choices.isEmpty else { throw ShortcutInputError.message("Crea una categoría para este tipo de movimiento en Finanzas.") }
+        let selectedCategory: FinanceCategoryEntity
+        if let category, let current = choices.first(where: { $0.id == category.id }) { selectedCategory = current }
+        else { selectedCategory = try await $category.requestDisambiguation(among: choices, dialog: "Elige la categoría.") }
+        category = selectedCategory
+        _ = try shortcutModel(owner: owner)
+
+        let resolvedConcept: String
+        if let concept, !concept.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { resolvedConcept = concept }
+        else { resolvedConcept = try await $concept.requestValue("¿Cuál es el concepto?") }
+        let cleanConcept = resolvedConcept.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanConcept.isEmpty, cleanConcept.count <= 300 else {
+            throw $concept.needsValueError("Introduce un concepto de entre 1 y 300 caracteres.")
+        }
+        concept = cleanConcept
+        _ = try shortcutModel(owner: owner)
+
+        let selectedDate: Date
+        if let date { selectedDate = date }
+        else {
+            // Seed the native date request at execution time, never at build/install time.
+            date = Date()
+            selectedDate = try await $date.requestValue("Elige la fecha del movimiento.")
+        }
+        _ = try shortcutModel(owner: owner)
+        guard model.ledger.accounts.contains(where: { $0.id == selectedAccount.id && !$0.isArchived }) else {
             throw ShortcutInputError.message("La cuenta ya no está disponible. Elige una cuenta activa.")
         }
-        let categories = model.ledger.categories.filter { $0.kind == entryKind }
-        let requested = category.trimmingCharacters(in: .whitespacesAndNewlines)
-        let selected = categories.first(where: { $0.name.compare(requested, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame })
-        guard let selected else {
-            throw ShortcutInputError.message("No existe esa categoría para el tipo de movimiento elegido. Puedes crearla en la app.")
+        guard model.ledger.categories.contains(where: { $0.id == selectedCategory.id && $0.kind == entryKind }) else {
+            throw ShortcutInputError.message("La categoría ha cambiado. Vuelve a seleccionarla.")
         }
-        let movement = Entry(kind: entryKind, amount: cents, accountID: account.id,
-                             categoryID: selected.id, date: date ?? Date(), concept: concept)
+        let movement = Entry(kind: entryKind, amount: cents, accountID: selectedAccount.id,
+                             categoryID: selectedCategory.id, date: selectedDate, concept: cleanConcept)
         try model.commit { try $0.upsert(movement) }
         let label = kind == .income ? "Ingreso" : "Gasto"
-        return .result(dialog: "\(label) de \(Money.format(cents)) registrado en \(account.name).")
+        return .result(dialog: "\(label) de \(Money.format(cents)) registrado en \(selectedAccount.name).")
     }
 }
 

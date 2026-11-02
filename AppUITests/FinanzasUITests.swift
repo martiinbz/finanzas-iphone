@@ -201,6 +201,20 @@ final class FinanzasUITests: XCTestCase {
         XCTAssertTrue(app.textFields["movementConcept"].waitForExistence(timeout: 5))
     }
 
+    func testInspectNativeShortcutsRegistrarAction() throws {
+        let app = launchFixture(); account(app)
+        let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        shortcuts.launch()
+        for _ in 0..<3 {
+            let proceed = shortcuts.buttons["Continue"]
+            if proceed.waitForExistence(timeout: 2) { proceed.tap() } else { break }
+        }
+        capture(shortcuts, "Atajos-nativo-inspeccion")
+        let hierarchy = XCTAttachment(data: Data(shortcuts.debugDescription.utf8), uniformTypeIdentifier: "public.plain-text")
+        hierarchy.name = "Atajos-hierarchy"; hierarchy.lifetime = .keepAlways; add(hierarchy)
+        XCTAssertEqual(shortcuts.state, .runningForeground)
+    }
+
     func testExternalQuickExpenseWaitsForDraftAndPreservesRepeatedRequest() throws {
         let app = launchFixture(routeTesting: true); account(app)
         app.buttons["addMovement"].tap()
