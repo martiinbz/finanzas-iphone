@@ -24,6 +24,8 @@ final class AppModel: ObservableObject {
     private let service = CloudAccountService.shared
     private var session: UserLedgerSession?
     private var epoch = UUID()
+    /// A pending system prompt must not survive signing out and back into the same account.
+    var shortcutSessionID: UUID { epoch }
     private var debounce: Task<Void, Never>?
 
     private init() {

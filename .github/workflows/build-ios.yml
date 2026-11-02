@@ -57,6 +57,7 @@ jobs:
           set -o pipefail
           RUNTIME_ID=$(xcrun simctl list runtimes -j | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(v["identifier"] for v in d["runtimes"] if v["isAvailable"] and "iOS" in v["name"]))')
           SIMULATOR_ID=$(xcrun simctl create Finanzas-iPhone14 com.apple.CoreSimulator.SimDeviceType.iPhone-14 "$RUNTIME_ID")
+          printf '%s' "$SIMULATOR_ID" > build/test-simulator-id
           TEST_SCOPE=()
           if [ -n "$UI_TEST_FILTER" ]; then TEST_SCOPE=("-only-testing:$UI_TEST_FILTER"); fi
           xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath build/simulator -resultBundlePath build/UITests.xcresult CODE_SIGNING_ALLOWED=NO "${TEST_SCOPE[@]}" test 2>&1 | tee ui-build.log
@@ -66,6 +67,13 @@ jobs:
           if [ -d build/UITests.xcresult ]; then
             mkdir -p artifacts/screenshots
             xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path artifacts/screenshots
+          fi
+      - name: Export native shortcut diagnostics
+        if: ${{ always() && !inputs.core_only && inputs.run_ui_tests }}
+        run: |
+          if [ -f build/test-simulator-id ]; then
+            mkdir -p artifacts
+            xcrun simctl spawn "$(cat build/test-simulator-id)" log show --last 10m --style compact --predicate '(subsystem == "com.martiinbz.finanzas.personal") OR ((process == "Shortcuts" OR subsystem CONTAINS[c] "AppIntents") AND (messageType == error OR messageType == fault))' > artifacts/shortcuts-system.log 2>&1 || true
           fi
       - name: Package unsigned IPA for SideStore
         if: ${{ !inputs.core_only }}
@@ -96,4 +104,5 @@ jobs:
           path: |
             *-build.log
             artifacts/screenshots/
+            artifacts/shortcuts-system.log
           if-no-files-found: ignore

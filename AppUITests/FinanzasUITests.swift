@@ -219,7 +219,7 @@ final class FinanzasUITests: XCTestCase {
         }
         XCTAssertTrue(register.waitForExistence(timeout: 20))
         if !register.isHittable { shortcuts.swipeUp() }
-        register.tap()
+        shortcuts.staticTexts["Registrar movimiento"].tap()
         _ = app.textFields.firstMatch.waitForExistence(timeout: 10)
         capture(app, "Atajos-Registrar-movimiento-ejecutado")
         for (name, target) in [("Finanzas-native-prompt", app), ("Shortcuts-native-prompt", shortcuts),

@@ -1,5 +1,8 @@
 import AppIntents
 import FinanceCore
+#if DEBUG
+import OSLog
+#endif
 
 enum ShortcutMovementKind: String, AppEnum {
     case expense, income
@@ -70,11 +73,12 @@ struct FinanceCategoryQuery: EntityQuery {
 }
 
 @MainActor
-private func shortcutModel(owner: UUID? = nil) throws -> AppModel {
+private func shortcutModel(owner: UUID? = nil, session: UUID? = nil) throws -> AppModel {
     let model = AppModel.shared
     guard let user = model.user, model.isReady, !model.passwordRecovery,
           model.loadFailure == nil, model.syncStatus != .conflict,
-          owner == nil || owner == user.id else { throw AppStorageError.unavailable }
+          owner == nil || owner == user.id,
+          session == nil || session == model.shortcutSessionID else { throw AppStorageError.unavailable }
     return model
 }
 
@@ -105,8 +109,13 @@ struct AddFinanceMovementIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        #if DEBUG
+        Logger(subsystem: "com.martiinbz.finanzas.personal", category: "ShortcutDiagnostics")
+            .notice("Registrar movimiento start ready=\(AppModel.shared.isReady) signedIn=\(AppModel.shared.user != nil)")
+        #endif
         let model = try shortcutModel()
         let owner = model.user!.id
+        let session = model.shortcutSessionID
         let entryKind: EntryKind = kind == .income ? .income : .expense
         guard let selectedAccount = account ?? model.ledger.accounts.first(where: { !$0.isArchived }).map({ FinanceAccountEntity(id: $0.id, name: $0.name) }) else {
             throw ShortcutInputError.message("Crea primero una cuenta activa en Finanzas.")
@@ -114,13 +123,16 @@ struct AddFinanceMovementIntent: AppIntent {
 
         // Optional parameters prevent automatic text resolution. Ask explicitly in the user's order.
         let resolvedAmount: Double
+        #if DEBUG
+        Logger(subsystem: "com.martiinbz.finanzas.personal", category: "ShortcutDiagnostics").notice("Registrar movimiento requesting numeric amount")
+        #endif
         if let amount { resolvedAmount = amount }
         else { resolvedAmount = try await $amount.requestValue("¿Cuál es el importe en euros?") }
+        _ = try shortcutModel(owner: owner, session: session)
         let cents: Int64
         do { cents = try Money.parse(resolvedAmount) }
         catch { throw $amount.needsValueError("Introduce un importe positivo con un máximo de dos decimales.") }
         amount = resolvedAmount
-        _ = try shortcutModel(owner: owner)
 
         let choices = model.ledger.categories.filter { $0.kind == entryKind }.map {
             FinanceCategoryEntity(id: $0.id, name: $0.name)
@@ -129,18 +141,18 @@ struct AddFinanceMovementIntent: AppIntent {
         let selectedCategory: FinanceCategoryEntity
         if let category, let current = choices.first(where: { $0.id == category.id }) { selectedCategory = current }
         else { selectedCategory = try await $category.requestDisambiguation(among: choices, dialog: "Elige la categoría.") }
+        _ = try shortcutModel(owner: owner, session: session)
         category = selectedCategory
-        _ = try shortcutModel(owner: owner)
 
         let resolvedConcept: String
         if let concept, !concept.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { resolvedConcept = concept }
         else { resolvedConcept = try await $concept.requestValue("¿Cuál es el concepto?") }
+        _ = try shortcutModel(owner: owner, session: session)
         let cleanConcept = resolvedConcept.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanConcept.isEmpty, cleanConcept.count <= 300 else {
             throw $concept.needsValueError("Introduce un concepto de entre 1 y 300 caracteres.")
         }
         concept = cleanConcept
-        _ = try shortcutModel(owner: owner)
 
         let selectedDate: Date
         if let date { selectedDate = date }
@@ -149,7 +161,7 @@ struct AddFinanceMovementIntent: AppIntent {
             date = Date()
             selectedDate = try await $date.requestValue("Elige la fecha del movimiento.")
         }
-        _ = try shortcutModel(owner: owner)
+        _ = try shortcutModel(owner: owner, session: session)
         guard model.ledger.accounts.contains(where: { $0.id == selectedAccount.id && !$0.isArchived }) else {
             throw ShortcutInputError.message("La cuenta ya no está disponible. Elige una cuenta activa.")
         }
