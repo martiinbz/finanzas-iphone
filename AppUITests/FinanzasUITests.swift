@@ -1,177 +1,177 @@
-import XCTest
-
-final class FinanzasUITests: XCTestCase {
-    private func launchFixture() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-UITesting"]
-        app.launchEnvironment["FINANZAS_UI_TESTING"] = "1"
-        app.launch()
-        return app
-    }
-
-    private func signIn(_ app: XCUIApplication, email: String = "test-a@example.invalid") {
-        let emailField = app.textFields["authEmail"]
-        XCTAssertTrue(emailField.waitForExistence(timeout: 15))
-        emailField.tap(); emailField.typeText(email)
-        let password = app.secureTextFields["authPassword"]
-        password.tap(); password.typeText("UITest-password-123")
-        app.buttons["authSubmit"].tap()
-        XCTAssertTrue(app.buttons["addMovement"].waitForExistence(timeout: 15))
-    }
-
-    func testFirstAccountExpenseIncomeAndSummary() throws {
-        let app = launchFixture()
-        XCTAssertFalse(app.buttons["addMovement"].exists, "No financial screens before sign-in")
-        let login = XCTAttachment(screenshot: app.screenshot())
-        login.name = "Acceso-iPhone"; login.lifetime = .keepAlways; self.add(login)
-        signIn(app)
-        XCTAssertTrue(app.buttons["createAccount"].waitForExistence(timeout: 15))
-        app.buttons["createAccount"].tap()
-        let name = app.textFields["accountName"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap(); name.typeText("Cuenta principal")
-        let initial = app.textFields["openingBalance"]
-        initial.tap(); initial.typeText("1000")
-        app.buttons["saveAccount"].tap()
-        XCTAssertTrue(app.staticTexts["netWorthValue"].waitForExistence(timeout: 5))
-
-        func add(amount: String, concept: String, income: Bool) {
-            app.buttons["addMovement"].tap()
-            if income { app.buttons["incomeType"].tap() }
-            let amountField = app.textFields["movementAmount"]
-            XCTAssertTrue(amountField.waitForExistence(timeout: 5))
-            amountField.tap(); amountField.typeText(amount)
-            let conceptField = app.textFields["movementConcept"]
-            conceptField.tap(); conceptField.typeText(concept)
-            app.buttons["saveMovement"].tap()
-            XCTAssertTrue(app.buttons["addMovement"].waitForExistence(timeout: 5))
-        }
-        add(amount: "12.50", concept: "Compra de prueba", income: false)
-        add(amount: "50", concept: "Ingreso de prueba", income: true)
-
-        let worth = app.staticTexts["netWorthValue"]
-        XCTAssertTrue(worth.waitForExistence(timeout: 5))
-        XCTAssertTrue(worth.label.contains("1037,50") || worth.label.contains("1.037,50"), worth.label)
-        let home = XCTAttachment(screenshot: app.screenshot())
-        home.name = "Inicio-iPhone"; home.lifetime = .keepAlways; self.add(home)
-        app.buttons["Resumen"].tap()
-        XCTAssertTrue(app.staticTexts["monthlyExpenses"].waitForExistence(timeout: 5))
-        let monthFormatter = DateFormatter()
-        monthFormatter.locale = Locale(identifier: "es_ES")
-        monthFormatter.dateFormat = "LLLL"
-        let spanishMonth = monthFormatter.string(from: Date())
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[cd] %@", spanishMonth)).firstMatch.exists,
-                      "El selector de mes debe mostrarse en espa帽ol")
-        XCTAssertTrue(app.staticTexts["monthlyExpenses"].label.contains("12,50"))
-        XCTAssertTrue(app.staticTexts["monthlyIncome"].label.contains("50,00"))
-        let summary = XCTAttachment(screenshot: app.screenshot())
-        summary.name = "Resumen-iPhone"; summary.lifetime = .keepAlways; self.add(summary)
-    }
-
-    func testSwitchingUsersKeepsFinancialDataPrivate() throws {
-        let app = launchFixture()
-        signIn(app)
-        app.buttons["createAccount"].tap()
-        let name = app.textFields["accountName"]
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap(); name.typeText("Cuenta privada de A")
-        let balance = app.textFields["openingBalance"]
-        balance.tap(); balance.typeText("1234")
-        app.buttons["saveAccount"].tap()
-        XCTAssertTrue(app.staticTexts["netWorthValue"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["netWorthValue"].label.contains("1234"))
-
-        app.buttons["Ajustes"].tap()
-        let logout = app.buttons["signOutButton"]
-        XCTAssertTrue(logout.waitForExistence(timeout: 5))
-        if !logout.isHittable { app.swipeUp() }
-        logout.tap()
-        let preserve = app.buttons["preservePendingSignOut"]
-        if preserve.waitForExistence(timeout: 2) { preserve.tap() }
-        XCTAssertTrue(app.textFields["authEmail"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["netWorthValue"].exists)
-        signIn(app, email: "test-b@example.invalid")
-        XCTAssertTrue(app.buttons["createAccount"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["Cuenta privada de A"].exists)
-        XCTAssertTrue(app.staticTexts["netWorthValue"].label.contains("0,00"))
-        let isolated = XCTAttachment(screenshot: app.screenshot())
-        isolated.name = "Usuario-B-aislado"; isolated.lifetime = .keepAlways; self.add(isolated)
-    }
-
-    private func account(_ app: XCUIApplication) {
-        signIn(app)
-        app.buttons["createAccount"].tap()
-        app.textFields["accountName"].tap(); app.textFields["accountName"].typeText("Diaria")
-        app.textFields["openingBalance"].tap(); app.textFields["openingBalance"].typeText("1000")
-        app.buttons["saveAccount"].tap()
-        XCTAssertTrue(app.buttons["quickExpense"].waitForExistence(timeout: 5))
-    }
-    private func capture(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
-    }
-    private func quick(_ app: XCUIApplication, concept: String, amount: String = "15") {
-        app.buttons["quickExpense"].tap()
-        XCTAssertTrue(app.textFields["quickAmount"].waitForExistence(timeout: 5))
-        app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText(amount)
-        app.textFields["quickConcept"].tap(); app.textFields["quickConcept"].typeText(concept)
-        app.buttons["saveQuickExpense"].tap()
-        XCTAssertTrue(app.buttons["quickExpense"].waitForExistence(timeout: 5))
-    }
-    func testQuickExpenseCategoryDateAndSave() throws {
-        let app = launchFixture(); account(app)
-        app.buttons["quickExpense"].tap()
-        XCTAssertTrue(app.textFields["quickAmount"].waitForExistence(timeout: 5))
-        app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText("0")
-        app.textFields["quickConcept"].tap(); app.textFields["quickConcept"].typeText("Cena r醦ida")
-        app.buttons["saveQuickExpense"].tap()
-        XCTAssertTrue(app.textFields["quickConcept"].exists, "Invalid amount retains input")
-        app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText(XCUIKeyboardKey.delete.rawValue + "12.50")
-        app.buttons["quickCategory"].tap()
-        XCTAssertFalse(app.buttons["N髆ina"].exists)
-        app.buttons["Restaurantes"].tap()
-        XCTAssertTrue(app.datePickers["quickDate"].exists)
-        capture(app, "Registro-rapido-iPhone-1.2")
-        app.buttons["saveQuickExpense"].tap()
-        XCTAssertTrue(app.staticTexts["Cena r醦ida"].waitForExistence(timeout: 5))
-        app.buttons["Resumen"].tap()
-        XCTAssertTrue(app.staticTexts["monthlyExpenses"].label.contains("12,50"))
-        capture(app, "Resumen-iPhone-1.2")
-    }
-    func testBudgetsExcessDetailAndRemoval() throws {
-        let app = launchFixture(); account(app); quick(app, concept: "Compra presupuesto")
-        app.buttons["Presupuestos"].tap()
-        app.buttons["budget-Alimentaci髇"].tap()
-        XCTAssertTrue(app.staticTexts["Compra presupuesto"].waitForExistence(timeout: 5))
-        app.buttons["editBudget"].tap()
-        app.textFields["budgetAmount"].tap(); app.textFields["budgetAmount"].typeText("10")
-        app.buttons["saveBudget"].tap()
-        XCTAssertTrue(app.staticTexts["150 %"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Exceso'")).firstMatch.exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        capture(app, "Presupuestos-iPhone-1.2")
-        app.buttons["budget-Alimentaci髇"].tap(); app.buttons["editBudget"].tap()
-        app.buttons["removeBudget"].tap()
-        XCTAssertTrue(app.staticTexts["Sin presupuesto"].waitForExistence(timeout: 5))
-    }
-    func testCategoryIconPersistsAfterEditing() throws {
-        let app = launchFixture(); account(app)
-        app.buttons["Ajustes"].tap(); app.swipeUp(); app.buttons["Gestionar categor韆s"].tap()
-        app.buttons["category-Alimentaci髇"].tap()
-        app.buttons["icon-heart"].tap(); app.buttons["saveCategory"].tap()
-        app.buttons["category-Alimentaci髇"].tap()
-        XCTAssertTrue(app.buttons["icon-heart"].isSelected)
-        capture(app, "Iconos-iPhone-1.2")
-    }
-    func testLastMovementStaysAboveNavigation() throws {
-        let app = launchFixture(); account(app)
-        for index in 0..<9 { quick(app, concept: "Fila navegaci髇 \(index)") }
-        app.buttons["allMovements"].tap()
-        let last = app.buttons["entry-Fila navegaci髇 0"]
-        for _ in 0..<8 { if last.isHittable { break }; app.swipeUp() }
-        XCTAssertTrue(last.isHittable)
-        XCTAssertLessThanOrEqual(last.frame.maxY, app.buttons["addMovement"].frame.minY)
-        last.tap()
-        XCTAssertTrue(app.textFields["movementConcept"].waitForExistence(timeout: 5))
-    }
-}
+import XCTest
+
+final class FinanzasUITests: XCTestCase {
+    private func launchFixture() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITesting"]
+        app.launchEnvironment["FINANZAS_UI_TESTING"] = "1"
+        app.launch()
+        return app
+    }
+
+    private func signIn(_ app: XCUIApplication, email: String = "test-a@example.invalid") {
+        let emailField = app.textFields["authEmail"]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 15))
+        emailField.tap(); emailField.typeText(email)
+        let password = app.secureTextFields["authPassword"]
+        password.tap(); password.typeText("UITest-password-123")
+        app.buttons["authSubmit"].tap()
+        XCTAssertTrue(app.buttons["addMovement"].waitForExistence(timeout: 15))
+    }
+
+    func testFirstAccountExpenseIncomeAndSummary() throws {
+        let app = launchFixture()
+        XCTAssertFalse(app.buttons["addMovement"].exists, "No financial screens before sign-in")
+        let login = XCTAttachment(screenshot: app.screenshot())
+        login.name = "Acceso-iPhone"; login.lifetime = .keepAlways; self.add(login)
+        signIn(app)
+        XCTAssertTrue(app.buttons["createAccount"].waitForExistence(timeout: 15))
+        app.buttons["createAccount"].tap()
+        let name = app.textFields["accountName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText("Cuenta principal")
+        let initial = app.textFields["openingBalance"]
+        initial.tap(); initial.typeText("1000")
+        app.buttons["saveAccount"].tap()
+        XCTAssertTrue(app.staticTexts["netWorthValue"].waitForExistence(timeout: 5))
+
+        func add(amount: String, concept: String, income: Bool) {
+            app.buttons["addMovement"].tap()
+            if income { app.buttons["incomeType"].tap() }
+            let amountField = app.textFields["movementAmount"]
+            XCTAssertTrue(amountField.waitForExistence(timeout: 5))
+            amountField.tap(); amountField.typeText(amount)
+            let conceptField = app.textFields["movementConcept"]
+            conceptField.tap(); conceptField.typeText(concept)
+            app.buttons["saveMovement"].tap()
+            XCTAssertTrue(app.buttons["addMovement"].waitForExistence(timeout: 5))
+        }
+        add(amount: "12.50", concept: "Compra de prueba", income: false)
+        add(amount: "50", concept: "Ingreso de prueba", income: true)
+
+        let worth = app.staticTexts["netWorthValue"]
+        XCTAssertTrue(worth.waitForExistence(timeout: 5))
+        XCTAssertTrue(worth.label.contains("1037,50") || worth.label.contains("1.037,50"), worth.label)
+        let home = XCTAttachment(screenshot: app.screenshot())
+        home.name = "Inicio-iPhone"; home.lifetime = .keepAlways; self.add(home)
+        app.buttons["Resumen"].tap()
+        XCTAssertTrue(app.staticTexts["monthlyExpenses"].waitForExistence(timeout: 5))
+        let monthFormatter = DateFormatter()
+        monthFormatter.locale = Locale(identifier: "es_ES")
+        monthFormatter.dateFormat = "LLLL"
+        let spanishMonth = monthFormatter.string(from: Date())
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[cd] %@", spanishMonth)).firstMatch.exists,
+                      "El selector de mes debe mostrarse en espa帽ol")
+        XCTAssertTrue(app.staticTexts["monthlyExpenses"].label.contains("12,50"))
+        XCTAssertTrue(app.staticTexts["monthlyIncome"].label.contains("50,00"))
+        let summary = XCTAttachment(screenshot: app.screenshot())
+        summary.name = "Resumen-iPhone"; summary.lifetime = .keepAlways; self.add(summary)
+    }
+
+    func testSwitchingUsersKeepsFinancialDataPrivate() throws {
+        let app = launchFixture()
+        signIn(app)
+        app.buttons["createAccount"].tap()
+        let name = app.textFields["accountName"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText("Cuenta privada de A")
+        let balance = app.textFields["openingBalance"]
+        balance.tap(); balance.typeText("1234")
+        app.buttons["saveAccount"].tap()
+        XCTAssertTrue(app.staticTexts["netWorthValue"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["netWorthValue"].label.contains("1234"))
+
+        app.buttons["Ajustes"].tap()
+        let logout = app.buttons["signOutButton"]
+        XCTAssertTrue(logout.waitForExistence(timeout: 5))
+        if !logout.isHittable { app.swipeUp() }
+        logout.tap()
+        let preserve = app.buttons["preservePendingSignOut"]
+        if preserve.waitForExistence(timeout: 2) { preserve.tap() }
+        XCTAssertTrue(app.textFields["authEmail"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["netWorthValue"].exists)
+        signIn(app, email: "test-b@example.invalid")
+        XCTAssertTrue(app.buttons["createAccount"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Cuenta privada de A"].exists)
+        XCTAssertTrue(app.staticTexts["netWorthValue"].label.contains("0,00"))
+        let isolated = XCTAttachment(screenshot: app.screenshot())
+        isolated.name = "Usuario-B-aislado"; isolated.lifetime = .keepAlways; self.add(isolated)
+    }
+
+    private func account(_ app: XCUIApplication) {
+        signIn(app)
+        app.buttons["createAccount"].tap()
+        app.textFields["accountName"].tap(); app.textFields["accountName"].typeText("Diaria")
+        app.textFields["openingBalance"].tap(); app.textFields["openingBalance"].typeText("1000")
+        app.buttons["saveAccount"].tap()
+        XCTAssertTrue(app.buttons["quickExpense"].waitForExistence(timeout: 5))
+    }
+    private func capture(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+    private func quick(_ app: XCUIApplication, concept: String, amount: String = "15") {
+        app.buttons["quickExpense"].tap()
+        XCTAssertTrue(app.textFields["quickAmount"].waitForExistence(timeout: 5))
+        app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText(amount)
+        app.textFields["quickConcept"].tap(); app.textFields["quickConcept"].typeText(concept)
+        app.buttons["saveQuickExpense"].tap()
+        XCTAssertTrue(app.buttons["quickExpense"].waitForExistence(timeout: 5))
+    }
+    func testQuickExpenseCategoryDateAndSave() throws {
+        let app = launchFixture(); account(app)
+        app.buttons["quickExpense"].tap()
+        XCTAssertTrue(app.textFields["quickAmount"].waitForExistence(timeout: 5))
+        app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText("0")
+        app.textFields["quickConcept"].tap(); app.textFields["quickConcept"].typeText("Cena r谩pida")
+        app.buttons["saveQuickExpense"].tap()
+        XCTAssertTrue(app.textFields["quickConcept"].exists, "Invalid amount retains input")
+        app.textFields["quickAmount"].tap(); app.textFields["quickAmount"].typeText(XCUIKeyboardKey.delete.rawValue + "12.50")
+        app.buttons["quickCategory"].tap()
+        XCTAssertFalse(app.buttons["N贸mina"].exists)
+        app.buttons["Restaurantes"].tap()
+        XCTAssertTrue(app.datePickers["quickDate"].exists)
+        capture(app, "Registro-rapido-iPhone-1.2")
+        app.buttons["saveQuickExpense"].tap()
+        XCTAssertTrue(app.staticTexts["Cena r谩pida"].waitForExistence(timeout: 5))
+        app.buttons["Resumen"].tap()
+        XCTAssertTrue(app.staticTexts["monthlyExpenses"].label.contains("12,50"))
+        capture(app, "Resumen-iPhone-1.2")
+    }
+    func testBudgetsExcessDetailAndRemoval() throws {
+        let app = launchFixture(); account(app); quick(app, concept: "Compra presupuesto")
+        app.buttons["Presupuestos"].tap()
+        app.buttons["budget-Alimentaci贸n"].tap()
+        XCTAssertTrue(app.staticTexts["Compra presupuesto"].waitForExistence(timeout: 5))
+        app.buttons["editBudget"].tap()
+        app.textFields["budgetAmount"].tap(); app.textFields["budgetAmount"].typeText("10")
+        app.buttons["saveBudget"].tap()
+        XCTAssertTrue(app.staticTexts["150 %"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Exceso'")).firstMatch.exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        capture(app, "Presupuestos-iPhone-1.2")
+        app.buttons["budget-Alimentaci贸n"].tap(); app.buttons["editBudget"].tap()
+        app.buttons["removeBudget"].tap()
+        XCTAssertTrue(app.staticTexts["Sin presupuesto"].waitForExistence(timeout: 5))
+    }
+    func testCategoryIconPersistsAfterEditing() throws {
+        let app = launchFixture(); account(app)
+        app.buttons["Ajustes"].tap(); app.swipeUp(); app.buttons["Gestionar categor铆as"].tap()
+        app.buttons["category-Alimentaci贸n"].tap()
+        app.buttons["icon-heart"].tap(); app.buttons["saveCategory"].tap()
+        app.buttons["category-Alimentaci贸n"].tap()
+        XCTAssertTrue(app.buttons["icon-heart"].isSelected)
+        capture(app, "Iconos-iPhone-1.2")
+    }
+    func testLastMovementStaysAboveNavigation() throws {
+        let app = launchFixture(); account(app)
+        for index in 0..<9 { quick(app, concept: "Fila navegaci贸n \(index)") }
+        app.buttons["allMovements"].tap()
+        let last = app.buttons["entry-Fila navegaci贸n 0"]
+        for _ in 0..<8 { if last.isHittable { break }; app.swipeUp() }
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThanOrEqual(last.frame.maxY, app.buttons["addMovement"].frame.minY)
+        last.tap()
+        XCTAssertTrue(app.textFields["movementConcept"].waitForExistence(timeout: 5))
+    }
+}
