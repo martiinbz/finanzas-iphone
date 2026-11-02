@@ -60,7 +60,7 @@ jobs:
           printf '%s' "$SIMULATOR_ID" > build/test-simulator-id
           TEST_SCOPE=()
           if [ -n "$UI_TEST_FILTER" ]; then TEST_SCOPE=("-only-testing:$UI_TEST_FILTER"); fi
-          xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath build/simulator -resultBundlePath build/UITests.xcresult CODE_SIGNING_ALLOWED=NO "${TEST_SCOPE[@]}" test 2>&1 | tee ui-build.log
+          xcodebuild -project Finanzas.xcodeproj -scheme Finanzas -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -parallel-testing-enabled NO -derivedDataPath build/simulator -resultBundlePath build/UITests.xcresult CODE_SIGNING_ALLOWED=NO "${TEST_SCOPE[@]}" test 2>&1 | tee ui-build.log
       - name: Export simulator screenshots
         if: ${{ always() && !inputs.core_only && inputs.run_ui_tests }}
         run: |
