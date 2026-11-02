@@ -50,14 +50,14 @@ struct BudgetProgressRow: View {
             }
             if let percentage = progress.percentage {
                 HStack {
-                    Text("\(Int(percentage.rounded())) %").font(.caption.bold()).foregroundStyle(color)
+                    Text("\(percentageText(percentage)) %").font(.caption.bold()).foregroundStyle(color)
                     Spacer()
                     if let remaining = progress.remaining {
                         Text(remaining < 0 ? "Exceso: " + Money.format(-remaining) : "Disponible: " + Money.format(remaining)).font(.caption).foregroundStyle(color)
                     }
                 }
                 ProgressView(value: min(max(percentage / 100, 0), 1)).tint(color)
-                    .accessibilityLabel("Porcentaje consumido").accessibilityValue("\(Int(percentage.rounded())) por ciento")
+                    .accessibilityLabel("Porcentaje consumido").accessibilityValue("\(percentageText(percentage)) por ciento")
             } else { Text("Sin presupuesto").font(.caption).foregroundStyle(.secondary) }
         }.padding(.vertical, 7)
     }
@@ -76,7 +76,7 @@ struct CategoryBudgetDetail: View {
     }
     var body: some View {
         List {
-            Text(month.formatted(.dateTime.locale(Locale(identifier: "es_ES")).month(.wide).year())).font(.headline)
+            Text(monthTitle(month, calendar: model.ledger.calendar)).font(.headline)
             if let category {
                 switch Result(catching: { try model.ledger.budgetProgress(month: month) }) {
                 case .success(let values):
@@ -111,7 +111,7 @@ struct BudgetEditor: View {
                 Section {
                     TextField("Límite mensual en euros", text: $amount).keyboardType(.decimalPad).accessibilityIdentifier("budgetAmount")
                 } footer: {
-                    Text("Se repite cada mes desde \(month.formatted(.dateTime.locale(Locale(identifier: "es_ES")).month(.wide).year())). Los meses anteriores conservan su presupuesto.")
+                    Text("Se repite cada mes desde \(monthTitle(month, calendar: model.ledger.calendar)). Los meses anteriores conservan su presupuesto.")
                 }
                 if existingLimit { Button("Quitar presupuesto", role: .destructive) { save(removing: true) }.accessibilityIdentifier("removeBudget") }
                 if let failure { Text(failure).foregroundStyle(.red) }

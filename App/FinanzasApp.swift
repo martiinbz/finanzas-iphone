@@ -183,6 +183,15 @@ struct EntryRow: View {
         }.padding(.vertical, 5)
     }
 }
+func percentageText(_ value: Double) -> String {
+    value.formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "es_ES")))
+}
+func monthTitle(_ date: Date, calendar: Calendar) -> String {
+    var style = Date.FormatStyle().locale(Locale(identifier: "es_ES")).month(.wide).year()
+    style.calendar = calendar
+    style.timeZone = calendar.timeZone
+    return date.formatted(style)
+}
 struct MonthPicker: View {
     @Environment(\.calendar) private var calendar
     @Binding var month: Date

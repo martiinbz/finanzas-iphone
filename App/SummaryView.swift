@@ -45,11 +45,11 @@ struct SummaryView: View {
                                 HStack {
                                     Text(Money.format(amount)).font(.subheadline)
                                     Spacer()
-                                    Text("\(Int((fraction * 100).rounded())) %").font(.caption).foregroundStyle(.secondary)
+                                    Text("\(percentageText(fraction * 100)) %").font(.caption).foregroundStyle(.secondary)
                                 }
                                 ProgressView(value: fraction).tint(.red)
                                     .accessibilityLabel("Proporción de gastos en " + category.name)
-                                    .accessibilityValue("\(Int((fraction * 100).rounded())) por ciento")
+                                    .accessibilityValue("\(percentageText(fraction * 100)) por ciento")
                             }.padding(.vertical, 6)
                         }
                     }
@@ -66,7 +66,7 @@ struct SummaryView: View {
             }
             if previous > 0 {
                 let percent = (Double(current) / Double(previous) - 1) * 100
-                Text("\(percent >= 0 ? "+" : "")\(Int(percent.rounded())) % respecto al mes anterior").font(.caption).foregroundStyle(.secondary)
+                Text("\(percent >= 0 ? "+" : "")\(percentageText(percent)) % respecto al mes anterior").font(.caption).foregroundStyle(.secondary)
             } else { Text("Mes anterior: " + Money.format(previous)).font(.caption).foregroundStyle(.secondary) }
         }.padding(.vertical, 3)
     }
