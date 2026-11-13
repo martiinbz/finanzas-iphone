@@ -121,30 +121,40 @@ struct SummaryView: View {
     }
 
     private func activityChart(_ periods: [ActivityPeriod]) -> some View {
+        let labels = periods.map(activityLabel)
         let tickStride = max(1, (periods.count + 5) / 6)
-        let ticks = stride(from: 0, to: periods.count, by: tickStride).map { periods[$0].start }
+        let ticks = stride(from: 0, to: periods.count, by: tickStride).map { labels[$0] }
         return Chart(periods) { period in
-            BarMark(x: .value("Periodo", period.start), y: .value("Euros", Double(period.summary.income) / 100))
+            let label = activityLabel(period)
+            BarMark(x: .value("Periodo", label), y: .value("Euros", Double(period.summary.income) / 100), stacking: .unstacked)
                 .foregroundStyle(by: .value("Tipo", "Ingresos"))
                 .position(by: .value("Tipo", "Ingresos"))
-            BarMark(x: .value("Periodo", period.start), y: .value("Euros", Double(period.summary.expenses) / 100))
+            BarMark(x: .value("Periodo", label), y: .value("Euros", Double(period.summary.expenses) / 100), stacking: .unstacked)
                 .foregroundStyle(by: .value("Tipo", "Gastos"))
                 .position(by: .value("Tipo", "Gastos"))
         }
+        .chartXScale(domain: labels)
         .chartForegroundStyleScale(["Ingresos": Color.financeGreen, "Gastos": Color.analyticsExpense])
         .chartXAxis {
             AxisMarks(values: ticks) { value in
                 AxisGridLine()
                 AxisValueLabel {
-                    if let date = value.as(Date.self) {
-                        Text(analyticsDate(date, calendar: calendar, format: grouping == .month ? "MMM" : "d"))
-                    }
+                    if let label = value.as(String.self) { Text(label) }
                 }
             }
         }
         .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
         .frame(height: 155)
         .accessibilityLabel("Ingresos y gastos por periodo")
+    }
+
+    private func activityLabel(_ period: ActivityPeriod) -> String {
+        if grouping == .month { return analyticsDate(period.start, calendar: calendar, format: "MMM") }
+        let first = calendar.component(.day, from: period.start)
+        guard grouping == .week,
+              let lastDate = calendar.date(byAdding: .day, value: -1, to: period.end) else { return String(first) }
+        let last = calendar.component(.day, from: lastDate)
+        return first == last ? String(first) : "\(first)–\(last)"
     }
 
     private func categories(_ summary: MonthlySummary) -> some View {

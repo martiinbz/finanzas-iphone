@@ -37,10 +37,10 @@ El patrimonio incluye los saldos de cuentas archivadas: archivar retira una cuen
 ## Doble toque para añadir gastos
 
 1. Actualiza Finanzas y ábrela una vez para actualizar sus acciones de Atajos.
-2. Utiliza **Registrar movimiento**, la misma acción existente. La versión 1.2.1 corrige sus parámetros; no hace falta cambiarla por Abrir nuevo gasto.
+2. Utiliza **Registrar movimiento**. Desde la versión 1.3.0 la acción se configura para guardar en segundo plano. **Abrir nuevo gasto** abre el formulario de Finanzas.
 3. Configura tipo y cuenta. Para un registro interactivo deja sin fijar los cuatro campos: **importe numérico → categoría de las existentes → concepto → fecha de calendario**. La categoría se guarda por su identificador y al solicitar la fecha se prepara el día actual.
-4. Ejecuta el atajo manualmente para comprobarlo.
-5. En **Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque**, elige ese atajo. Consulta también la [guía de Apple](https://support.apple.com/en-ie/guide/shortcuts/apd897693606/ios).
+4. Ejecuta el atajo manualmente para comprobarlo. La lista de categorías muestra todas las del tipo seleccionado y su altura depende de iOS.
+5. En **Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque**, elige ese atajo. Pruébalo desde otra app para comprobar que sigues en ella tras guardar. Consulta también la [guía de Apple](https://support.apple.com/en-ie/guide/shortcuts/apd897693606/ios).
 
 La acción requiere una sesión de Finanzas y autenticación del dispositivo. El doble toque no conoce el importe de una compra. Abrir nuevo gasto y la URL `misfinanzas://new-expense` siguen disponibles como alternativas que abren un formulario dentro de la app.
 

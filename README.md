@@ -8,6 +8,8 @@ La versión 1.2 incorpora presupuestos recurrentes por categoría, iconos selecc
 
 La **1.2.1** corrige la acción existente **Registrar movimiento** de Atajos: importe numérico, categoría por identificador, concepto y fecha de día. [Corrección de Registrar movimiento](docs/novedades-1.2.1.md).
 
+La **1.3.0** amplía los rangos de patrimonio, añade columnas de gasto mensual a Inicio y amplía Resumen con ingresos y gastos, variación por categoría, ahorro y reparto entre disponible e invertido. Registrar movimiento se configura para ejecutarse en segundo plano.
+
 ## Uso personal
 
 El proyecto genera un IPA sin firmar para firmar e instalar con SideStore. No se publica en la App Store ni necesita credenciales bancarias. Consulta la [guía de instalación desde Windows](docs/instalacion.md).
