@@ -24,11 +24,15 @@ struct FinanceAccountEntity: AppEntity {
 struct FinanceAccountQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [UUID]) async throws -> [FinanceAccountEntity] {
-        try available().filter { identifiers.contains($0.id) }
+        try await AppModel.shared.prepareForShortcut()
+        return try available().filter { identifiers.contains($0.id) }
     }
 
     @MainActor
-    func suggestedEntities() async throws -> [FinanceAccountEntity] { try available() }
+    func suggestedEntities() async throws -> [FinanceAccountEntity] {
+        try await AppModel.shared.prepareForShortcut()
+        return try available()
+    }
 
     @MainActor
     private func available() throws -> [FinanceAccountEntity] {
@@ -54,6 +58,7 @@ struct FinanceCategoryQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [UUID]) async throws -> [FinanceCategoryEntity] {
         // Stable-ID resolution also works outside an active parameter dependency context.
+        try await AppModel.shared.prepareForShortcut()
         let model = try shortcutModel()
         return model.ledger.categories.filter { identifiers.contains($0.id) }.map {
             FinanceCategoryEntity(id: $0.id, name: $0.name)
@@ -61,7 +66,10 @@ struct FinanceCategoryQuery: EntityQuery {
     }
 
     @MainActor
-    func suggestedEntities() async throws -> [FinanceCategoryEntity] { try available() }
+    func suggestedEntities() async throws -> [FinanceCategoryEntity] {
+        try await AppModel.shared.prepareForShortcut()
+        return try available()
+    }
 
     @MainActor
     private func available() throws -> [FinanceCategoryEntity] {
@@ -83,11 +91,11 @@ private func shortcutModel(owner: UUID? = nil, session: UUID? = nil) throws -> A
     return model
 }
 
-/// Foreground execution avoids a second process writing the JSON database.
+/// Runs in the main app process without bringing its window to the foreground.
 struct AddFinanceMovementIntent: AppIntent {
     static var title: LocalizedStringResource = "Registrar movimiento"
     static var description = IntentDescription("Añade un gasto o ingreso a tus finanzas personales.")
-    static var openAppWhenRun: Bool = true
+    static var openAppWhenRun: Bool = false
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Importe en euros", description: "Importe positivo con un máximo de dos decimales.", controlStyle: .field) var amount: Double?
@@ -106,6 +114,7 @@ struct AddFinanceMovementIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await AppModel.shared.prepareForShortcut()
         #if DEBUG
         Logger(subsystem: "com.martiinbz.finanzas.personal", category: "ShortcutDiagnostics")
             .notice("Registrar movimiento start ready=\(AppModel.shared.isReady) signedIn=\(AppModel.shared.user != nil)")

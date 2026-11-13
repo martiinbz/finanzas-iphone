@@ -24,6 +24,7 @@ final class AppModel: ObservableObject {
     private let service = CloudAccountService.shared
     private var session: UserLedgerSession?
     private var epoch = UUID()
+    private var didRestoreAuthentication = false
     /// A pending system prompt must not survive signing out and back into the same account.
     var shortcutSessionID: UUID { epoch }
     private var debounce: Task<Void, Never>?
@@ -44,6 +45,7 @@ final class AppModel: ObservableObject {
     }
 
     private func receive(_ next: CloudUser?, recovery: Bool) {
+        didRestoreAuthentication = true
         passwordRecovery = recovery || (passwordRecovery && next?.id == user?.id && next != nil)
         guard next?.id != user?.id else { user = next; return }
         epoch = UUID(); debounce?.cancel(); debounce = nil
@@ -54,6 +56,16 @@ final class AppModel: ObservableObject {
         guard let session else { loadFailure = "No se puede preparar el almacenamiento local. Vuelve a abrir la app."; return }
         do { try session.activate(userID: next.id); publishSession(); scheduleSync(immediate: true) }
         catch { loadFailure = error.localizedDescription; publishSession() }
+    }
+    /// App Intents can start the process before the Keychain session is published.
+    func prepareForShortcut() async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(6)
+        while !didRestoreAuthentication || (user != nil && !isReady && loadFailure == nil && !passwordRecovery) {
+            guard clock.now < deadline else { throw AppStorageError.unavailable }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try Task.checkCancellation()
     }
     private func publishSession() {
         guard let session, session.userID == user?.id, user != nil else { return }

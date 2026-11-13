@@ -175,6 +175,17 @@ public struct Ledger: Codable, Equatable {
     private func computedNetWorth(at date: Date, calendar: Calendar) throws -> Int64 {
         try accounts.reduce(Int64(0)) { try Self.add($0, computedBalance(accountID: $1.id, at: date, calendar: calendar)) }
     }
+    public func assetComposition(at date: Date) throws -> (available: Int64, invested: Int64) {
+        try validate()
+        var available: Int64 = 0
+        var invested: Int64 = 0
+        for account in accounts {
+            let balance = try computedBalance(accountID: account.id, at: date, calendar: calendar)
+            if account.type == .investment { invested = try Self.add(invested, balance) }
+            else { available = try Self.add(available, balance) }
+        }
+        return (available, invested)
+    }
     public func summary(month: Date, calendar requestedCalendar: Calendar? = nil) throws -> MonthlySummary {
         try validate()
         let calendar = requestedCalendar ?? self.calendar
@@ -186,15 +197,57 @@ public struct Ledger: Codable, Equatable {
         }
         return result
     }
-    public func history(from start: Date, through end: Date, calendar requestedCalendar: Calendar? = nil) throws -> [WorthPoint] {
+    public func history(from start: Date, through end: Date, calendar requestedCalendar: Calendar? = nil,
+                        maximumPoints: Int = 36_601) throws -> [WorthPoint] {
         try validate()
         let calendar = requestedCalendar ?? self.calendar
         guard let first = accounts.map(\.openingDate).min() else { return [] }
         var date = max(calendar.startOfDay(for: start), calendar.startOfDay(for: first)); let last = calendar.startOfDay(for: end)
         guard date <= last else { return [] }
-        guard let days = calendar.dateComponents([.day], from: date, to: last).day, days <= 36_600 else { throw FinanceError.invalid("El periodo histórico es demasiado largo.") }
+        guard let days = calendar.dateComponents([.day], from: date, to: last).day,
+              maximumPoints >= 2 else { throw FinanceError.invalid("Periodo histórico inválido.") }
+        let step = max(1, (days + maximumPoints - 2) / (maximumPoints - 1))
+        let openings = accounts.map { (day: calendar.startOfDay(for: $0.openingDate), account: $0) }
+            .sorted { $0.day < $1.day }
+        let changes = entries.map { (day: calendar.startOfDay(for: $0.date), entry: $0) }.sorted {
+            if $0.day != $1.day { return $0.day < $1.day }
+            if ($0.entry.kind == .valuation) != ($1.entry.kind == .valuation) { return $1.entry.kind == .valuation }
+            return $0.entry.date < $1.entry.date
+        }
+        var openingIndex = 0
+        var changeIndex = 0
+        var balances: [UUID: Int64] = [:]
+        var total: Int64 = 0
         var result: [WorthPoint] = []
-        while date <= last { result.append(WorthPoint(date: date, value: try computedNetWorth(at: date, calendar: calendar))); guard let next = calendar.date(byAdding: .day, value: 1, to: date), next > date else { break }; date = next }
+        while true {
+            while openingIndex < openings.count, openings[openingIndex].day <= date {
+                let account = openings[openingIndex].account
+                balances[account.id] = account.initialBalance
+                total = try Self.add(total, account.initialBalance)
+                openingIndex += 1
+            }
+            while changeIndex < changes.count, changes[changeIndex].day <= date {
+                let entry = changes[changeIndex].entry
+                switch entry.kind {
+                case .income, .expense:
+                    let delta = entry.kind == .income ? entry.amount : -entry.amount
+                    balances[entry.accountID] = try Self.add(balances[entry.accountID, default: 0], delta)
+                    total = try Self.add(total, delta)
+                case .transfer:
+                    if let destination = entry.destinationAccountID {
+                        balances[entry.accountID] = try Self.add(balances[entry.accountID, default: 0], -entry.amount)
+                        balances[destination] = try Self.add(balances[destination, default: 0], entry.amount)
+                    }
+                case .valuation:
+                    total = try Self.add(total, entry.amount - balances[entry.accountID, default: 0])
+                    balances[entry.accountID] = entry.amount
+                }
+                changeIndex += 1
+            }
+            result.append(WorthPoint(date: date, value: total))
+            guard date < last, let next = calendar.date(byAdding: .day, value: step, to: date), next > date else { break }
+            date = min(next, last)
+        }
         return result
     }
     /// Difference between the closing target and balance including all same-day contributions.
