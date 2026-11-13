@@ -1,6 +1,7 @@
 import SwiftUI
 import Charts
 import FinanceCore
+import UIKit
 
 struct AnalyticsCard<Content: View>: View {
     let title: String
@@ -44,7 +45,9 @@ func signedMoney(_ amount: Int64) -> String {
 }
 
 func signedPercentage(_ value: Double) -> String {
-    (value > 0 ? "+" : value < 0 ? "−" : "") + percentageText(abs(value)) + " %"
+    let rounded = (value * 10).rounded() / 10
+    let digits = abs(rounded).formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "es_ES")))
+    return (rounded > 0 ? "+" : rounded < 0 ? "−" : "") + digits + " %"
 }
 
 private enum WorthRange: String, CaseIterable {

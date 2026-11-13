@@ -24,6 +24,18 @@ final class FinanceAnalyticsTests: XCTestCase {
         XCTAssertEqual(split.invested, 91_000)
     }
 
+    func testSampledHistoryMatchesClosingBalancesAcrossTransfersAndValuations() throws {
+        let ledger = try example()
+        let end = date(11, 13)
+        let points = try ledger.history(from: date(10, 1), through: end, maximumPoints: 8)
+        XCTAssertLessThanOrEqual(points.count, 8)
+        XCTAssertEqual(points.first?.date, ledger.calendar.startOfDay(for: date(10, 1)))
+        XCTAssertEqual(points.last?.date, ledger.calendar.startOfDay(for: end))
+        for point in points {
+            XCTAssertEqual(point.value, try ledger.netWorth(at: point.date))
+        }
+    }
+
     private func date(_ month: Int, _ day: Int) -> Date {
         Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(secondsFromGMT: 0),
             year: 2026, month: month, day: day, hour: 12))!

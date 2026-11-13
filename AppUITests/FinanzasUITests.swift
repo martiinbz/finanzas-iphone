@@ -73,6 +73,15 @@ final class FinanzasUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["monthlyIncome"].label.contains("50,00"))
         let summary = XCTAttachment(screenshot: app.screenshot())
         summary.name = "Resumen-iPhone"; summary.lifetime = .keepAlways; self.add(summary)
+        XCTAssertTrue(app.staticTexts["Ingresos y gastos"].exists)
+        let composition = app.staticTexts["Dónde está tu dinero"]
+        for _ in 0..<6 {
+            if composition.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(composition.isHittable)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Disponible")).firstMatch.exists)
+        capture(app, "Resumen-ahorro-y-patrimonio")
     }
 
     func testSwitchingUsersKeepsFinancialDataPrivate() throws {

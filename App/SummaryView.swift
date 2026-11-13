@@ -3,7 +3,7 @@ import Charts
 import FinanceCore
 
 private struct CategoryChange: Identifiable {
-    let category: Category
+    let category: FinanceCore.Category
     let change: Int64
     var id: UUID { category.id }
 }
@@ -14,7 +14,8 @@ struct SummaryView: View {
     @State private var month = Date()
     @State private var accountID: UUID?
     @State private var grouping = ActivityGrouping.week
-    @State private var selectedCategory: Category?
+    @State private var savingsAsRate = false
+    @State private var selectedCategory: FinanceCore.Category?
     private var ledger: Ledger { model.ledger }
     private var calendar: Calendar { ledger.calendar }
 
@@ -174,6 +175,8 @@ struct SummaryView: View {
 
     private func categoryChanges(_ comparison: ActivityComparison) -> some View {
         AnalyticsCard(title: "Variación por categoría") {
+            let incomeChange = comparison.current.income - comparison.previous.income
+            let expenseChange = comparison.current.expenses - comparison.previous.expenses
             if let day = comparison.day, let previousDay = comparison.previousDay {
                 let previous = analyticsDate(comparison.previousMonth, calendar: calendar, format: "MMM")
                 Text("Hasta el día \(day) frente al \(previousDay) de \(previous)")
@@ -182,11 +185,9 @@ struct SummaryView: View {
                 Text("Frente al mes anterior").font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                Label(signedMoney(comparison.current.income - comparison.previous.income), systemImage: "arrow.down.left")
-                    .foregroundStyle(Color.financeGreen).accessibilityLabel("Variación de ingresos " + signedMoney(comparison.current.income - comparison.previous.income))
+                Text("Ingresos " + signedMoney(incomeChange)).foregroundStyle(Color.financeGreen)
                 Spacer()
-                Label(signedMoney(comparison.current.expenses - comparison.previous.expenses), systemImage: "arrow.up.right")
-                    .foregroundStyle(Color.analyticsExpense).accessibilityLabel("Variación de gastos " + signedMoney(comparison.current.expenses - comparison.previous.expenses))
+                Text("Gastos " + signedMoney(expenseChange)).foregroundStyle(Color.analyticsExpense)
             }.font(.subheadline.monospacedDigit())
             let differences = ledger.categories.compactMap { category -> CategoryChange? in
                 let delta = comparison.current.expensesByCategory[category.id, default: 0]
@@ -224,27 +225,51 @@ struct SummaryView: View {
                 if periods.allSatisfy({ $0.summary.entryCount == 0 }) {
                     Text("Sin movimientos para calcular el ahorro.").foregroundStyle(.secondary)
                 } else {
-                    Chart(periods) { period in
-                        BarMark(x: .value("Mes", period.start, unit: .month),
-                                y: .value("Ahorro en euros", Double(period.summary.balance) / 100))
-                            .foregroundStyle(period.summary.balance < 0 ? Color.analyticsExpense : .financeGreen)
-                            .cornerRadius(4)
+                    Picker("Medida de ahorro", selection: $savingsAsRate) {
+                        Text("Euros").tag(false)
+                        Text("% de ingresos").tag(true)
+                    }.pickerStyle(.segmented)
+                    if savingsAsRate && periods.allSatisfy({ $0.savingsRate == nil }) {
+                        Text("El porcentaje se calcula en meses con ingresos.").foregroundStyle(.secondary)
+                    } else {
+                        savingsChart(periods)
                     }
-                    .chartXAxis {
-                        AxisMarks(values: periods.map(\.start)) { value in
-                            AxisValueLabel {
-                                if let date = value.as(Date.self) { Text(analyticsDate(date, calendar: calendar, format: "MMM")) }
-                            }
-                        }
-                    }
-                    .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
-                    .frame(height: 136)
-                    .accessibilityLabel("Ahorro neto por mes")
                 }
             case .failure(let error):
                 Text(error.localizedDescription).foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func savingsChart(_ periods: [ActivityPeriod]) -> some View {
+        Chart(periods) { period in
+            if let value = savingsAsRate ? period.savingsRate : Double(period.summary.balance) / 100 {
+                BarMark(x: .value("Mes", period.start, unit: .month),
+                        y: .value(savingsAsRate ? "Porcentaje" : "Euros", value))
+                    .foregroundStyle(value < 0 ? Color.analyticsExpense : .financeGreen)
+                    .cornerRadius(4)
+            }
+        }
+        .chartXScale(domain: periods[0].start...periods[periods.count - 1].end)
+        .chartXAxis {
+            AxisMarks(values: periods.map(\.start)) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) { Text(analyticsDate(date, calendar: calendar, format: "MMM")) }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let number = value.as(Double.self) {
+                        Text(percentageText(number) + (savingsAsRate ? " %" : ""))
+                    }
+                }
+            }
+        }
+        .frame(height: 136)
+        .accessibilityLabel(savingsAsRate ? "Porcentaje de ahorro por mes" : "Ahorro neto por mes")
     }
 
     private var compositionCard: some View {
