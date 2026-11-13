@@ -15,6 +15,10 @@ action = metadata['actions']['AddFinanceMovementIntent']
 assert action['title']['key'] == 'Registrar movimiento'
 parameters = {p['name']: p for p in action['parameters']}
 failures = []
+if action.get('openAppWhenRun') is not False:
+    failures.append('Registrar movimiento must not request foreground launch')
+if metadata['actions']['OpenNewExpenseIntent'].get('openAppWhenRun') is not True:
+    failures.append('Abrir nuevo gasto must still open the app')
 amount = parameters['amount']['valueType'].get('primitive', {}).get('wrapper', {}).get('typeIdentifier')
 if amount != 7:  # Xcode's generated primitive identifier for a native Swift Double.
     failures.append(f'amount must be numeric, actual primitive type={amount}')
