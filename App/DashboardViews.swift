@@ -1,15 +1,12 @@
 import SwiftUI
-import Charts
 import FinanceCore
 
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
     let today: Date
     let onQuickExpense: () -> Void
-    @State private var months = 1
     @State private var creatingAccount = false
     @State private var selectedEntry: Entry?
-    private var history: Result<[WorthPoint], Error> { Result { try model.ledger.history(from: model.ledger.calendar.date(byAdding: .month, value: -months, to: today) ?? today, through: today) } }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -32,18 +29,8 @@ struct HomeView: View {
                         Button("Crear cuenta") { creatingAccount = true }.buttonStyle(.borderedProminent).accessibilityIdentifier("createAccount")
                     }
                 } else {
-                    Picker("Periodo", selection: $months) { Text("1M").tag(1); Text("6M").tag(6); Text("1A").tag(12) }.pickerStyle(.segmented)
-                    switch history {
-                    case .success(let points):
-                        if let first = points.first, let last = points.last {
-                            Text("Variación: \(Money.format(last.value - first.value))").font(.subheadline).foregroundStyle(.secondary)
-                            Chart(points) { point in
-                                LineMark(x: .value("Fecha", point.date), y: .value("Euros", Double(point.value) / 100)).foregroundStyle(Color.financeGreen).interpolationMethod(.linear)
-                                if points.count == 1 { PointMark(x: .value("Fecha", point.date), y: .value("Euros", Double(point.value) / 100)).foregroundStyle(Color.financeGreen) }
-                            }.frame(height: 170).chartYAxis { AxisMarks(position: .leading) }.accessibilityLabel("Evolución del patrimonio")
-                        } else { Text("Todavía no hay historia para este periodo.").foregroundStyle(.secondary) }
-                    case .failure(let error): Text("No disponible: \(error.localizedDescription)").foregroundStyle(.red)
-                    }
+                    WorthTrendChart(ledger: model.ledger, today: today)
+                    MonthlyExpenseChart(ledger: model.ledger, today: today)
                 }
                 MonthlyTotals(month: today)
                 HStack {
@@ -56,7 +43,7 @@ struct HomeView: View {
                     Button { selectedEntry = entry } label: { EntryRow(entry: entry) }.buttonStyle(.plain).accessibilityIdentifier("entry-" + entry.concept)
                 }
             }.padding()
-        }.background(Color.financeGreen.opacity(0.025))
+        }.background(Color.analyticsBackground)
         .financialSheet(isPresented: $creatingAccount) { AccountEditor() }
         .financialSheet(item: $selectedEntry) { MovementEditor(entry: $0) }
     }

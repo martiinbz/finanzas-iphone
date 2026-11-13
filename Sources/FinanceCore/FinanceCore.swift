@@ -206,7 +206,8 @@ public struct Ledger: Codable, Equatable {
         guard date <= last else { return [] }
         guard let days = calendar.dateComponents([.day], from: date, to: last).day,
               maximumPoints >= 2 else { throw FinanceError.invalid("Periodo histórico inválido.") }
-        let step = max(1, (days + maximumPoints - 2) / (maximumPoints - 1))
+        let intervals = maximumPoints - 1
+        let step = max(1, days / intervals + (days.isMultiple(of: intervals) ? 0 : 1))
         let openings = accounts.map { (day: calendar.startOfDay(for: $0.openingDate), account: $0) }
             .sorted { $0.day < $1.day }
         let changes = entries.map { (day: calendar.startOfDay(for: $0.date), entry: $0) }.sorted {

@@ -45,7 +45,7 @@ struct FinanceRootView: View {
                         page("Inicio") { HomeView(today: today, onQuickExpense: requestQuickExpense) }.tabItem { Label("Inicio", systemImage: "house") }.tag(0)
                         page("Cuentas") { AccountsView(today: today) }.tabItem { Label("Cuentas", systemImage: "creditcard") }.tag(1)
                         page("Presupuestos") { BudgetsView() }.tabItem { Label("Presupuestos", systemImage: "chart.bar") }.tag(2)
-                        page("Resumen") { SummaryView() }.tabItem { Label("Resumen", systemImage: "chart.pie") }.tag(3)
+                        page("Resumen") { SummaryView(today: today) }.tabItem { Label("Resumen", systemImage: "chart.pie") }.tag(3)
                     }
                     .toolbar(.hidden, for: .tabBar)
                 navigationBar
