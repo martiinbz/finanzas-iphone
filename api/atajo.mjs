@@ -1,6 +1,15 @@
 const endpoint = 'https://oflerogsjjpjputcspcc.supabase.co/rest/v1/rpc/finance_expense_shortcut';
 const publishableKey = 'sb_publishable_WbNWqkOBhcuKwfTxTuW_kg_G3a496xE';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const monthNumbers = new Map();
+for (const names of [
+  ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
+  ['january','february','march','april','may','june','july','august','september','october','november','december']
+]) {
+  names.forEach((name,index)=>{
+    for(let length=3;length<=name.length;length++)monthNumbers.set(name.slice(0,length),index+1);
+  });
+}
 
 export function centsFromInput(raw) {
   if (typeof raw !== 'number' && typeof raw !== 'string') return null;
@@ -20,11 +29,8 @@ export function dateFromInput(raw) {
   const text = raw.trim().replace(/[\u200e\u200f\u061c]/g, '');
   const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(text);
   const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+\d{1,2}:\d{2}(?::\d{2})?)?$/.exec(text);
-  const written = /^(?:[a-záéíóú]+,\s*)?(\d{1,2})\s+(?:de\s+)?([a-z]+)\.?\s+(?:de[l]?\s+)?(\d{4})(?:[ ,]+\d{1,2}:\d{2}(?::\d{2})?)?$/i.exec(text);
-  const months = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  const writtenMonth = written ? months.findIndex(name =>
-    name === written[2].toLowerCase() || (written[2].length >= 3 && name.startsWith(written[2].toLowerCase()))
-  ) + 1 : 0;
+  const written = /^(?:[a-záéíóú]+,\s*)?(\d{1,2})\s+(?:de\s+)?([a-z]+)\.?\s+(?:de[l]?\s+)?(\d{4})(?:[ ,]+(?:(?:at|a las)\s+)?\d{1,2}:\d{2}(?::\d{2})?(?:\s+[ap]m)?)?$/i.exec(text);
+  const writtenMonth = written && monthNumbers.get(written[2].toLowerCase());
   if (!iso && !local && !writtenMonth) return null;
   const [year, month, day] = iso ? iso.slice(1) : local
     ? [local[3],local[2],local[1]]

@@ -25,6 +25,9 @@ test('date normalizes date-only or Spanish input without changing the chosen day
   assert.equal(dateFromInput('3/12/2026'),'2026-12-03');
   assert.equal(dateFromInput('lunes, 30 de noviembre de 2026'),'2026-11-30');
   assert.equal(dateFromInput('30 nov. 2026, 0:00'),'2026-11-30');
+  assert.equal(dateFromInput('30 Nov 2026 at 11:22'),'2026-11-30');
+  assert.equal(dateFromInput('3 May 2026 at 11:22 PM'),'2026-05-03');
+  assert.equal(dateFromInput('30 November 2026 at 11:22'),'2026-11-30');
   for(const raw of ['2026-02-29','31/11/2026','01/02/26','hoy','',null]) assert.equal(dateFromInput(raw),null);
 });
 
@@ -53,6 +56,8 @@ test('the shortcut API returns explicit statuses and fills a blank concept', asy
   assert.match((await call({...input,date:''})).message,/fecha vacía/);
   assert.match((await call({...input,date:'Custom'})).message,/«Custom»/);
   assert.equal((await call({...input,date:'Custom',calendarDate:'30 nov 2026'})).status,'saved');
+  assert.equal(sent.p_day,'2026-11-30');
+  assert.equal((await call({...input,date:'30 Nov 2026 at 11:22'})).status,'saved');
   assert.equal(sent.p_day,'2026-11-30');
   assert.match((await call({...input,category:''})).message,/categoría elegida/);
   assert.match((await call({...input,amount:'12,345'})).message,/importe/);
