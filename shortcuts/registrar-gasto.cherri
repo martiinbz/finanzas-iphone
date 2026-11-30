@@ -22,9 +22,13 @@ const labels = getKeys(options)
 const chosen = chooseFromList(labels, "Categoría")
 const category = getValue(options, "{chosen}")
 const concept = prompt("Concepto (opcional)", "Text", "Gasto")
-const today = getValue(data, "today")
+const today = currentDate()
 const requestId = getValue(data, "requestId")
-const selectedDay = prompt("Fecha del gasto", "Date", "{today}")
+const selectedDay = rawAction("is.workflow.actions.ask", {
+    "WFAskActionPrompt": "Fecha del gasto",
+    "WFInputType": "Date",
+    "WFAskActionDefaultAnswerDate": "${today}"
+})
 const isoDay = formatDate(selectedDay, "Custom", "yyyy-MM-dd")
 const result = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "POST", {
     "action": "register",

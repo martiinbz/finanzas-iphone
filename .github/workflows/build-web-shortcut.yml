@@ -26,7 +26,7 @@ jobs:
           mkdir -p output
           "$bin" shortcuts/registrar-gasto.cherri --skip-sign
           cp "shortcuts/Registrar gasto en Finanzas Web_unsigned.shortcut" output/Registrar-gasto-unsigned.shortcut
-          python3 -c 'import plistlib; from pathlib import Path; p=Path("output/Registrar-gasto-unsigned.shortcut"); value=plistlib.loads(p.read_bytes()); print([a["WFWorkflowActionIdentifier"] for a in value["WFWorkflowActions"]]); assert value["WFWorkflowImportQuestions"]'
+          python3 shortcuts/verify_workflow.py output/Registrar-gasto-unsigned.shortcut
           # Hosted runners have no iCloud session. Sign only the generic, credential-free template.
           "$bin" shortcuts/registrar-gasto.cherri --hubsign --share=anyone --output="$PWD/output/Registrar-gasto-Finanzas.shortcut"
           if [ ! -s output/Registrar-gasto-Finanzas.shortcut ]; then
