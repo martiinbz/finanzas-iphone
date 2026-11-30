@@ -56,14 +56,14 @@ await page.getByText('Café de prueba',{exact:true}).waitFor();
 await page.waitForFunction(()=>!document.querySelector('.status'));
 assert.equal(row.payload.ledger.entries.at(-1).amount,1250);
 console.log('Registro rápido sincronizado');
-for(const tab of ['Cuentas','Presupuestos','Resumen']) {
+for(const tab of ['Cuentas','Plan','Resumen']) {
   await page.getByRole('navigation').getByRole('button',{name:tab,exact:true}).click();
   await page.getByRole('heading',{name:tab,exact:true,level:1}).waitFor();
 }
-for(const heading of ['Ingresos y gastos','Variación por categoría','Evolución del ahorro','Dónde está tu dinero']) await page.getByRole('heading',{name:heading}).waitFor();
+for(const heading of ['Ritmo de gasto','Destino de los ingresos','Ingresos y gastos','Variación por categoría','Evolución del ahorro','Dónde está tu dinero']) await page.getByRole('heading',{name:heading}).waitFor();
 await page.getByRole('button',{name:'% de ingresos',exact:true}).click();
 await page.getByRole('button',{name:'Mes',exact:true}).click();
-await page.getByRole('navigation').getByRole('button',{name:'Presupuestos'}).click();
+await page.getByRole('navigation').getByRole('button',{name:'Plan'}).click();
 await page.getByRole('button',{name:'Fijar presupuesto'}).nth(1).click();
 await dialog.getByLabel('Límite mensual en euros').fill('40');
 await dialog.getByRole('button',{name:'Guardar'}).click();
@@ -98,6 +98,26 @@ assert.equal(linkedAccount,payload.ledger.accounts[0].id);
 await dialog.getByRole('button',{name:'Revocar clave',exact:true}).click();
 await dialog.getByText('Clave revocada.',{exact:true}).waitFor();
 assert.equal(linkedAccount,null);
+await dialog.getByRole('button',{name:'Importar CSV',exact:true}).click();
+await dialog.locator('input[type=file]').setInputFiles({
+  name:'movimientos.csv',mimeType:'text/csv',buffer:Buffer.from('Fecha;Concepto;Importe;Categoría\n'+new Date().toISOString().slice(0,10)+';Prueba importación;-3,50;Restaurantes')
+});
+await dialog.getByRole('button',{name:'Importar 1 movimientos'}).click();
+await dialog.getByRole('button',{name:'Importar CSV',exact:true}).waitFor();
+await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
+await page.waitForFunction(()=>!document.querySelector('.status'));
+assert.equal(row.payload.ledger.entries.at(-1).amount,350);
+await page.getByRole('navigation').getByRole('button',{name:'Plan'}).click();
+await page.getByRole('button',{name:'Metas',exact:true}).click();
+await page.getByRole('button',{name:'Nueva meta'}).click();
+await dialog.getByLabel('Nombre de la meta').fill('Viaje');
+await dialog.getByLabel('Importe objetivo').fill('1000');
+await dialog.getByLabel('Importe ya reservado').fill('120');
+await dialog.getByRole('button',{name:'Guardar'}).click();
+await page.getByRole('heading',{name:'Viaje'}).waitFor();
+await page.waitForFunction(()=>!document.querySelector('.status'));
+assert.equal(row.payload.ledger.goals[0].saved,12000);
+assert.equal(row.payload.ledger.entries.length,3);
 assert.deepEqual(errors,[]);
 console.log('OK: sesión, enlace rápido, movimiento, navegación, gráficos, presupuesto y guardado offline con sincronización.');
 }finally{await browser.close();}

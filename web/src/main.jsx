@@ -2,10 +2,12 @@ import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
 import {House,CreditCard,ChartNoAxesColumn,ChartPie,Plus,Settings,Leaf,X} from 'lucide-react';
 import {supabase,readBook,watchBook,synchronize,editBook,dirty,resolve} from './sync';
-import {validate,today as bookToday,balanceSeries,normalize,day,monthStart,kinds} from './core';
-import {Home,Accounts,Budgets,Summary,Card,Row,Icon,MonthPicker,same} from './screens';
+import {validate,today as bookToday,balanceSeries,normalize,day,monthStart,monthLabel,kinds} from './core';
+import {Home,Accounts,Summary,Card,Row,Icon,MonthPicker,same} from './screens';
 import {Editor} from './editors';
 import {ShortcutSettings} from './ShortcutSettings';
+import {Plan} from './Planning';
+import {CSVReview} from './CSVReview';
 import './style.css';
 
 const quickPath='/nuevo-gasto';
@@ -53,7 +55,7 @@ function App() {
   if(!user||recovery)return <Auth recovery={Boolean(user&&recovery)} done={()=>{history.replaceState(null,'','/');setRecovery(false);}}/>;
   return <LedgerApp key={user.id} user={user}/>;
 }
-const tabs=[['Inicio',House],['Cuentas',CreditCard],['Presupuestos',ChartNoAxesColumn],['Resumen',ChartPie]];
+const tabs=[['Inicio',House],['Cuentas',CreditCard],['Plan',ChartNoAxesColumn],['Resumen',ChartPie]];
 function LedgerApp({user}) {
   const owner=normalize(user.id);
   const [state,setState]=useState(null),[status,setStatus]=useState('Descargando tu libro…'),[tab,setTab]=useState('Inicio');
@@ -113,8 +115,8 @@ function LedgerApp({user}) {
     }}>{text}</button>)}</div>{notice&&<p role="alert">{notice}</p>}
   </Card></main>;
   const props={ledger,today,open,balances};
-  const Screen={Inicio:Home,Cuentas:Accounts,Presupuestos:Budgets,Resumen:Summary}[tab];
-  const titles={movement:panel?.quick?'Nuevo gasto rápido':panel?.item?'Editar movimiento':'Nuevo movimiento',account:panel?.item?'Editar cuenta':'Nueva cuenta',accountDetail:panel?.item?.name,category:panel?.item?'Editar categoría':'Nueva categoría',budget:'Presupuesto mensual',settings:'Ajustes',categories:'Categorías',list:panel?.title??'Movimientos'};
+  const Screen={Inicio:Home,Cuentas:Accounts,Plan,Resumen:Summary}[tab];
+  const titles={movement:panel?.quick?'Nuevo gasto rápido':panel?.item?'Editar movimiento':'Nuevo movimiento',account:panel?.item?'Editar cuenta':'Nueva cuenta',accountDetail:panel?.item?.name,category:panel?.item?'Editar categoría':'Nueva categoría',budget:'Presupuesto mensual',goal:panel?.item?'Editar meta':'Nueva meta',csv:'Importar movimientos CSV',settings:'Ajustes',categories:'Categorías',list:panel?.title??'Movimientos'};
   return <div className="shell">
     <main className="screen" key={tab}>
       <header><h1>{tab}</h1><button className="icon" aria-label="Ajustes" onClick={()=>{setNotice('');open({type:'settings'});}}><Settings/></button></header>
@@ -129,6 +131,7 @@ function LedgerApp({user}) {
        panel.type==='categories'?<><button className="primary" onClick={()=>open({type:'category',returnTo:panel})}>Nueva categoría</button>
          {['expense','income'].map(kind=><Card key={kind} title={kind==='expense'?'Gastos':'Ingresos'}>{ledger.categories.filter(c=>c.kind===kind).map(c=><button className="row" key={c.id} onClick={()=>open({type:'category',item:c,returnTo:panel})}><Icon icon={c.icon}/>{c.name}</button>)}</Card>)}</>:
        panel.type==='list'?<MovementList key={panel.category??'all'} {...{panel,ledger,today,open}}/>:
+       panel.type==='csv'?<CSVReview {...{ledger,commit,close}}/>:
        <Editor key={panel.type+':'+(panel.item?.id??'new')+':'+(panel.kind??'')} {...{panel,ledger,today,commit,open,close,balances}}/>}
     </Sheet>}
   </div>;
@@ -144,9 +147,10 @@ function MovementList({panel,ledger,today,open}) {
   const entries=ledger.entries.filter(e=>{
     const date=day(e.date,ledger);
     return date.year===month.year&&date.month===month.month&&(!panel.through||date.toString()<=panel.through.toString())&&
+      (!panel.expenseOnly||e.kind==='expense')&&
       (!account||same(account,e.accountID)||same(account,e.destinationAccountID))&&(!category||same(category,e.categoryID));
   }).sort((a,b)=>b.date.localeCompare(a.date));
-  return <><MonthPicker month={month} set={setMonth}/>
+  return <>{panel.through? <p className="muted">{monthLabel(month,true)} · hasta el día {panel.through.day}</p> : <MonthPicker month={month} set={setMonth}/>}
     {!panel.category&&<div className="filters"><select aria-label="Cuenta" value={account} onChange={e=>setAccount(e.target.value)}><option value="">Todas las cuentas</option>{ledger.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
     <select aria-label="Categoría" value={category} onChange={e=>setCategory(e.target.value)}><option value="">Todas las categorías</option>{ledger.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
     {entries.map(e=><Row key={e.id} ledger={ledger} entry={e} open={item=>open({type:'movement',item,returnTo:{...panel,month,account,category}})}/>)}
@@ -174,6 +178,7 @@ function SettingsBody({user,state,runSync,open,signOut,commit,notice,setNotice})
     <Card title="Datos y copias de seguridad"><div className="actions">
       <button onClick={()=>download('Finanzas.json',JSON.stringify(state.book,null,2),'application/json')}>Exportar JSON</button>
       <button onClick={()=>download('Movimientos.csv','\ufeff'+csv(state.book.ledger),'text/csv;charset=utf-8')}>Exportar CSV</button>
+      <button onClick={()=>open({type:'csv',returnTo:{type:'settings'}})}>Importar CSV</button>
       <button onClick={()=>file.current.click()}>Restaurar copia JSON</button>
     </div><input hidden ref={file} type="file" accept=".json,application/json" onChange={async e=>{
       const selected=e.target.files[0];e.target.value='';if(!selected)return;

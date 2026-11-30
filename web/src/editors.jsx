@@ -81,6 +81,19 @@ export function Editor({panel,ledger,today,commit,open,close,balances}) {
       book.ledger.categories=book.ledger.categories.filter(c=>!same(c.id,item.id));
       book.ledger.budgets=book.ledger.budgets.filter(b=>!same(b.categoryID,item.id));
     }));
+  } else if(panel.type==='goal') {
+    content=form(f=>book=>{
+      const goal={id:item?.id??uuid(),name:String(f.get('name')).trim(),target:money(f.get('target')),
+        saved:money(f.get('saved')||'0',true),due:f.get('due')||null};
+      if(goal.saved<0)throw Error('El ahorro reservado debe ser positivo o cero.');
+      book.ledger.goals=upsert(book.ledger.goals??[],goal);
+    },<>
+      {label('Nombre de la meta',field('name',item?.name,{required:true,maxLength:100}))}
+      {label('Importe objetivo',field('target',inputMoney(item?.target),{inputMode:'decimal',required:true}))}
+      {label('Importe ya reservado',field('saved',inputMoney(item?.saved),{inputMode:'decimal',placeholder:'0,00'}))}
+      {label('Fecha objetivo (opcional)',field('due',item?.due??'',{type:'date'}))}
+      <p className="muted caption">El importe reservado se usa para medir el progreso de tu meta.</p>
+    </>,item&&remove('meta',book=>{book.ledger.goals=book.ledger.goals.filter(goal=>!same(goal.id,item.id));}));
   } else if(panel.type==='budget') {
     const updateLimit=amount=>book=>{
       const month=instant(panel.month,book.ledger);

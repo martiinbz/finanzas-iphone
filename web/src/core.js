@@ -39,6 +39,19 @@ export function validate(book) {
   need(book?.version===1 && book.ledger,'Formato de libro no compatible.');
   const ledger = book.ledger;
   ledger.budgets ??= [];
+  // Older books have no goals. The existing ledger and backup format remain readable.
+  if (ledger.goals!==undefined) {
+    need(Array.isArray(ledger.goals) && ledger.goals.length<=1000,'Lista de metas no válida.');
+    const goalIDs=new Set();
+    for(const goal of ledger.goals) {
+      need(typeof goal?.id==='string' && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(goal.id)
+        && !goalIDs.has(normalize(goal.id)) && isText(goal.name,100) && validMoney(goal.target) && goal.target>0
+        && validMoney(goal.saved) && goal.saved>=0,'Meta de ahorro no válida.');
+      if(goal.due!=null) need(typeof goal.due==='string' && /^\d{4}-\d{2}-\d{2}$/.test(goal.due)
+        && Temporal.PlainDate.from(goal.due).year>0,'Fecha de meta no válida.');
+      goalIDs.add(normalize(goal.id));
+    }
+  }
   need(ledger.timeZoneIdentifier===undefined || typeof ledger.timeZoneIdentifier==='string');
   today(ledger);
   for(const [list,max] of [['accounts',10000],['categories',10000],['entries',100000],['budgets',10000]]) {

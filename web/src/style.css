@@ -10,6 +10,7 @@ button:disabled{opacity:.6;cursor:wait}
 input,select,textarea{display:block;min-height:44px;border:1px solid var(--border);border-radius:10px;background:var(--input);padding:10px 12px;width:100%;min-width:0;font-size:16px}
 textarea{min-height:88px;resize:vertical}
 input[type=date]{appearance:auto;min-width:0}
+.include-csv{width:18px;min-height:18px;flex-shrink:0;accent-color:var(--green)}
 form,label{display:grid;gap:10px}
 form{gap:15px}
 label{font-weight:600;font-size:.92rem}
@@ -47,6 +48,10 @@ header{margin:6px 0 4px}
 .chart-value,.legend{font-size:.8rem}.legend,.actions,.filters{flex-wrap:wrap}
 .available{color:var(--blue)}.invested{color:var(--purple)}
 .allocation{height:11px;border-radius:99px;overflow:hidden;background:var(--purple)}.allocation span{display:block;height:100%;background:var(--blue)}
+.income-use{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden}
+.income-use span{flex-basis:0}
+.savings-detail summary{cursor:pointer;color:var(--green);padding:8px 0}
+.savings-detail .heading-row{padding:8px 0;border-top:1px solid var(--border)}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(29%,130px),1fr));gap:7px}
 .metric{display:grid;gap:7px;background:var(--card);padding:11px 8px;border-radius:12px}
 .metric span{color:var(--muted);font-size:.78rem}.metric strong{font-size:clamp(.9rem,3.9vw,1.16rem);overflow-wrap:anywhere}
