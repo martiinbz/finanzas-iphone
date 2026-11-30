@@ -9,7 +9,7 @@ const kindViews={expense:ArrowUpRight,income:ArrowDownLeft,transfer:ArrowLeftRig
 export const same=(a,b)=>Boolean(a&&b&&normalize(a)===normalize(b));
 export const find=(items,id)=>items.find(item=>same(item.id,id));
 export function Icon({icon,kind}) {const Graphic=iconViews[icons.indexOf(icon)]??kindViews[kind]??Tag;return <Graphic size={18} aria-hidden="true"/>;}
-export function Card({title,children}) {return <section className="card">{title&&<h2>{title}</h2>}{children}</section>;}
+export function Card({title,children,className=''}) {return <section className={('card '+className).trim()}>{title&&<h2>{title}</h2>}{children}</section>;}
 export function Segments({items,selected,set,label}) {
   return <div className="segments" role="group" aria-label={label}>{items.map(([value,text])=><button key={value} aria-pressed={selected===value} onClick={()=>set(value)}>{text}</button>)}</div>;
 }
@@ -30,27 +30,30 @@ export function Row({entry,ledger,open}) {
 const editEntry=(open,item)=>open({type:'movement',item});
 export function Home({ledger,today,open,balances}) {
   const [range,setRange]=useState('1M'),[picked,setPicked]=useState(5);
+  const periodLabels={'1S':'en la última semana','1M':'en el último mes','6M':'en los últimos 6 meses','1A':'en el último año',Todo:'desde el inicio'};
   const [historyKey,setHistoryKey]=useState(0);
   const worth=[...balances.values()].reduce((a,b)=>a+b,0);
   const historical=history(ledger,today,range), chart=historical.map(p=>({...p,label:dateLabel(p.date),worth:p.value}));
   const trend=historical.length?historical.at(-1).value-historical[0].value:0;
-  const rate=historical[0]?.value>0?number(trend/historical[0].value*100)+' %':null;
   const spent=months(ledger,today).map(m=>({...m,label:monthLabel(m.date)}));
   const {now,before,previous,previousDay}=comparison(ledger,today,today);
   const delta=now.expense-before.expense;
   const note=before.expense ? (delta>0?'+':'')+number(delta/before.expense*100)+' %' : signed(delta);
   return <>
-    <div className="worth"><span>PATRIMONIO TOTAL</span><strong>{euro(worth)}</strong></div>
+    <Card className="hero-card">
+      <div className="worth"><span>Patrimonio total</span><strong>{euro(worth)}</strong></div>
+      {ledger.accounts.length>0&&<>
+        <p className={'hero-change '+(trend<0?'expense':'income')}>{signed(trend)} {periodLabels[range]}</p>
+        <Chart key={historyKey} label="Evolución del patrimonio" rows={chart} series={['worth']} line variant="hero"/>
+        <Segments label="Periodo del patrimonio" items={['1S','1M','6M','1A','Todo'].map(v=>[v,v])} selected={range} set={v=>{setRange(v);setHistoryKey(k=>k+1);}}/>
+      </>}
+    </Card>
     {!ledger.accounts.length?<Card title="Tu dinero, con claridad"><p className="muted">Crea tu primera cuenta con su saldo actual para empezar.</p><button className="primary" onClick={()=>open({type:'account'})}>Crear cuenta</button></Card>:<>
-      <div className="metrics"><Metric title="Ingresos del mes" value={now.income} theme="income"/><Metric title="Gastos del mes" value={now.expense} theme="expense"/><Metric title="Ahorro del mes" value={now.net} theme={now.net<0?'expense':'income'}/></div>
-      <Card title="Evolución del patrimonio"><Segments label="Periodo del patrimonio" items={['1S','1M','6M','1A','Todo'].map(v=>[v,v])} selected={range} set={v=>{setRange(v);setHistoryKey(k=>k+1);}}/>
-        <p className={trend<0?'expense':'income'}><strong>{signed(trend)}{rate&&' · '+rate}</strong></p>
-        <Chart key={historyKey} label="Evolución del patrimonio" rows={chart} series={['worth']} line/>
-      </Card>
-      <Card title="Gasto por mes"><div className="amount">{euro(spent[picked].expense)} <small>{monthLabel(spent[picked].date,true)}</small></div>
-        <Chart label="Gasto total por mes" rows={spent} series={['expense']} selected={picked} onSelect={setPicked}/>
+      <Card title="Gasto por mes" className="monthly-card"><div className="amount">{euro(spent[picked].expense)} <small>{monthLabel(spent[picked].date,true)}</small></div>
+        <Chart label="Gasto total por mes" rows={spent} series={['expense']} selected={picked} onSelect={setPicked} variant="monthly"/>
         {(now.expense>0||before.expense>0)&&<p className="muted caption">{note} hasta el día {today.day} frente al {previousDay} de {monthLabel(previous)}</p>}
       </Card>
+      <div className="metrics"><Metric title="Ingresos del mes" value={now.income} theme="income"/><Metric title="Gastos del mes" value={now.expense} theme="expense"/><Metric title="Ahorro del mes" value={now.net} theme={now.net<0?'expense':'income'}/></div>
     </>}
     <div className="heading-row"><h2>Últimos movimientos</h2><button className="link" onClick={()=>open({type:'list'})}>Ver todos</button></div>
     <div className="rows">{[...ledger.entries].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(e=><Row key={e.id} entry={e} ledger={ledger} open={item=>editEntry(open,item)}/>)}</div>
@@ -114,12 +117,14 @@ export function Summary({ledger,today,open,balances}) {
     if(a.type==='investment')invested+=balance;else available+=balance;
   }
   return <>
-    <MonthPicker month={month} set={setMonth}/>
-    <select aria-label="Filtrar por cuenta" value={filter} onChange={e=>setAccount(e.target.value)}><option value="">Todas las cuentas</option>{ledger.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
-    <div className="metrics"><Metric title="Ingresos" value={now.income} theme="income"/><Metric title="Gastos" value={now.expense} theme="expense"/><Metric title="Ahorro neto" value={now.net}/></div>
+    <div className="summary-filters">
+      <MonthPicker month={month} set={setMonth}/>
+      <select aria-label="Filtrar por cuenta" value={filter} onChange={e=>setAccount(e.target.value)}><option value="">Todas las cuentas</option>{ledger.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
+    </div>
     <SpendingPace key={month.toString()+filter} {...{ledger,month,today}} account={filter}
       onSelect={through=>open({type:'list',month,account:filter,through,expenseOnly:true,title:'Gastos hasta el día '+through.day})}/>
     <IncomeUse summary={now} categories={ledger.categories} detail={(id,name)=>detail({id,name})}/>
+    <div className="metrics"><Metric title="Ingresos" value={now.income} theme="income"/><Metric title="Gastos" value={now.expense} theme="expense"/><Metric title="Ahorro neto" value={now.net}/></div>
     <Card title="Ingresos y gastos"><Segments label="Agrupar movimientos" items={['Día','Semana','Mes'].map(v=>[v,v])} selected={group} set={setGroup}/>
       <Chart key={group+month.toString()+filter} rows={chartRows} series={['income','expense']} label="Ingresos y gastos por periodo"/>
       <div className="legend"><span className="income">● Ingresos</span><span className="expense">● Gastos</span></div>
