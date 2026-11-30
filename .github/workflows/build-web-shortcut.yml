@@ -24,8 +24,8 @@ jobs:
           bin=$(find compiler -type f -name 'cherri*' | head -1)
           chmod +x "$bin"
           mkdir -p output
-          "$bin" shortcuts/registrar-gasto.cherri --skip-sign --output="$PWD/output/Registrar-gasto-unsigned.shortcut"
-          find output shortcuts -maxdepth 2 -type f
+          "$bin" shortcuts/registrar-gasto.cherri --skip-sign
+          cp "shortcuts/Registrar gasto en Finanzas_unsigned.shortcut" output/Registrar-gasto-unsigned.shortcut
           python3 -c 'import plistlib; from pathlib import Path; p=Path("output/Registrar-gasto-unsigned.shortcut"); value=plistlib.loads(p.read_bytes()); print([a["WFWorkflowActionIdentifier"] for a in value["WFWorkflowActions"]]); assert value["WFWorkflowImportQuestions"]'
           shortcuts sign --mode anyone --input output/Registrar-gasto-unsigned.shortcut --output output/Registrar-gasto-Finanzas.shortcut
       - uses: actions/upload-artifact@v7
