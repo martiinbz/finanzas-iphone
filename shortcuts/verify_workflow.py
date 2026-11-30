@@ -15,8 +15,8 @@ default = asks[2]["WFAskActionDefaultAnswerDate"]
 assert default["WFSerializationType"] == "WFTextTokenAttachment", default
 assert default["Value"]["Type"] == "ActionOutput", default
 formatter = params[names.index("format.date")]
-assert formatter["WFDateFormatStyle"] == formatter["WFDateFormat"] == "Custom", formatter
-assert formatter["WFDateFormatString"] == "yyyy-MM-dd", formatter
+assert formatter["WFDateFormatStyle"] == "ISO 8601", formatter
+assert formatter["WFISO8601IncludeTime"] is False, formatter
 assert formatter["WFDate"]["Value"]["OutputUUID"] == asks[2]["UUID"], formatter
 assert names.index("choosefromlist") < params.index(asks[1]) < params.index(asks[2])
 reads = [p.get("WFDictionaryKey") for kind, p in zip(names, params) if kind == "getvalueforkey"]
@@ -25,6 +25,13 @@ for key in ("status", "options", "requestId", "message"):
 assert "WFPropertyVariableAggrandizement" not in str(actions)
 calls = [p for kind, p in zip(names, params) if kind == "downloadurl"]
 assert len(calls) == 2 and all(p["WFHTTPMethod"] == "POST" for p in calls)
+fields = calls[1]["WFJSONValues"]["Value"]["WFDictionaryFieldValueItems"]
+output_for = {
+    item["WFKey"]["Value"]["string"]: next(iter(item["WFValue"]["Value"].get("attachmentsByRange", {}).values()), {}).get("OutputUUID")
+    for item in fields
+}
+assert output_for["date"] == formatter["UUID"]
+assert output_for["calendarDate"] == asks[2]["UUID"]
 assert workflow["WFWorkflowImportQuestions"][0]["ParameterKey"] == "WFTextActionText"
 assert params[0]["WFTextActionText"] == ""
 print("Verified the numeric prompt, category list, optional concept, date default, API lookups and blank credential.")

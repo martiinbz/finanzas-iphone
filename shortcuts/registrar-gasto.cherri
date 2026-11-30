@@ -1,4 +1,4 @@
-#define name Registrar gasto en Finanzas Web v3
+#define name Registrar gasto en Finanzas Web v4
 #include 'actions/web'
 #include 'actions/calendar'
 #question financeKey "Pega la clave de Ajustes de Finanzas web" ""
@@ -9,9 +9,8 @@ action 'ask' askExpenseDay(date today: 'WFAskActionDefaultAnswerDate'): date {
 }
 
 action 'format.date' expenseDateISO(date selected: 'WFDate'): text {
-    "WFDateFormatStyle": "Custom",
-    "WFDateFormat": "Custom",
-    "WFDateFormatString": "yyyy-MM-dd",
+    "WFDateFormatStyle": "ISO 8601",
+    "WFISO8601IncludeTime": false,
     "WFTimeFormatStyle": "None"
 }
 
@@ -44,6 +43,7 @@ const result = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "P
     "amount": "{amount}",
     "concept": "{concept}",
     "date": "{isoDay}",
+    "calendarDate": "{selectedDay}",
     "requestId": "{requestId}"
 }, {"Authorization": "Bearer {key}"})
 const saved = getDictionary(result)

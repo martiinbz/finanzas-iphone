@@ -25,12 +25,12 @@ jobs:
           chmod +x "$bin"
           mkdir -p output
           "$bin" shortcuts/registrar-gasto.cherri --skip-sign
-          cp "shortcuts/Registrar gasto en Finanzas Web v3_unsigned.shortcut" output/Registrar-gasto-unsigned.shortcut
+          cp "shortcuts/Registrar gasto en Finanzas Web v4_unsigned.shortcut" output/Registrar-gasto-unsigned.shortcut
           python3 shortcuts/verify_workflow.py output/Registrar-gasto-unsigned.shortcut
           # Hosted runners have no iCloud session. Sign only the generic, credential-free template.
           "$bin" shortcuts/registrar-gasto.cherri --hubsign --share=anyone --output="$PWD/output/Registrar-gasto-Finanzas.shortcut"
           if [ ! -s output/Registrar-gasto-Finanzas.shortcut ]; then
-            cp "shortcuts/Registrar gasto en Finanzas Web v3.shortcut" output/Registrar-gasto-Finanzas.shortcut
+            cp "shortcuts/Registrar gasto en Finanzas Web v4.shortcut" output/Registrar-gasto-Finanzas.shortcut
           fi
           test -s output/Registrar-gasto-Finanzas.shortcut
       - uses: actions/upload-artifact@v7
