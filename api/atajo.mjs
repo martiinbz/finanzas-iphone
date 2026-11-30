@@ -56,7 +56,8 @@ export default async function handler(req, res) {
     if (concept != null && (typeof concept !== 'string' || concept.trim().length > 300)) return fail('El concepto admite hasta 300 caracteres.');
     const day = dateFromInput(date) ?? dateFromInput(body.calendarDate);
     if (!day) {
-      const sample = typeof date === 'string' ? date.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0,80) : '';
+      const received = [body.calendarDate,date].find(value => typeof value === 'string' && value.trim());
+      const sample = received?.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0,80);
       return fail(sample
         ? 'Finanzas no pudo leer la fecha que envió Atajos: «'+sample+'». No se guardó el gasto.'
         : 'Atajos envió la fecha vacía. No se guardó el gasto.');
