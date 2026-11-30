@@ -1,0 +1,34 @@
+#define name Registrar gasto en Finanzas
+#include 'actions/web'
+#include 'actions/calendar'
+#question financeKey "Pega la clave de Ajustes de Finanzas web" ""
+
+const key = text(financeKey)
+const amount = prompt("Importe en euros", "Number")
+const response = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "POST", {
+    "action": "options"
+}, {"Authorization": "Bearer {key}"})
+const data = getDictionary(response)
+@ready = data['ok']
+if @ready != true {
+    showNotification("{data['message']}", "Finanzas", false)
+    stop()
+}
+const options = getValue(data, "options")
+const labels = getKeys(options)
+const chosen = chooseFromList(labels, "Categoría")
+const category = getValue(options, "{chosen}")
+const concept = prompt("Concepto", "Text", "", false)
+@today = data['today']
+const selectedDay = prompt("Fecha del gasto", "Date", "{@today}")
+const isoDay = formatDate(selectedDay, "Custom", "yyyy-MM-dd")
+const result = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "POST", {
+    "action": "register",
+    "category": "{category}",
+    "amount": "{amount}",
+    "concept": "{concept}",
+    "date": "{isoDay}",
+    "requestId": "{data['requestId']}"
+}, {"Authorization": "Bearer {key}"})
+const saved = getDictionary(result)
+showNotification("{saved['message']}", "Finanzas", false)

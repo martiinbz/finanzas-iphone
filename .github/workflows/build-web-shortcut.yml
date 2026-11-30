@@ -1,0 +1,31 @@
+name: Build installable web shortcut
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shortcut:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Download pinned Cherri compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$(uname -m)" in arm64) arch=arm64;; x86_64) arch=x86_64;; esac
+          gh release download v2.4.0 --repo electrikmilk/cherri --pattern "cherri_darwin-$arch.zip" --output compiler.zip
+          unzip -o compiler.zip -d compiler
+          find compiler -type f
+      - name: Compile and sign
+        run: |
+          bin=$(find compiler -type f -name 'cherri*' | head -1)
+          chmod +x "$bin"
+          "$bin" --help
+          mkdir -p output
+          "$bin" shortcuts/registrar-gasto.cherri --skip-sign -o output/Registrar-gasto-unsigned.shortcut
+          shortcuts sign --mode anyone --input output/Registrar-gasto-unsigned.shortcut --output output/Registrar-gasto-Finanzas.shortcut
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Finanzas-web-atajo
+          path: output/
