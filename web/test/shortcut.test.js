@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
-import {centsFromInput} from '../../api/atajo.mjs';
+import handler, {centsFromInput} from '../../api/atajo.mjs';
 
 const owner='00000000-0000-4000-8000-000000000001';
 const other='00000000-0000-4000-8000-000000000002';
@@ -15,6 +15,30 @@ test('parses decimal euros as exact cents',()=>{
   assert.equal(centsFromInput('8,25'),825);
   assert.equal(centsFromInput(0.01),1);
   for(const invalid of ['1,234','-5','0','1e2',null,10000000001]) assert.equal(centsFromInput(invalid),null);
+});
+
+test('the shortcut API returns explicit statuses and fills a blank concept', async t=>{
+  let sent;
+  t.mock.method(globalThis,'fetch',async (_url,request)=>{
+    sent=JSON.parse(request.body);
+    if(sent.p_action==='options')return Response.json({categories:[{id:category,name:'Café'}],requestId:id,today:'2026-11-30'});
+    return Response.json({saved:true});
+  });
+  async function call(body,authorization='Bearer '+'a'.repeat(64)) {
+    let result;
+    const response={setHeader(){},status(){return this;},json(value){result=value;return this;}};
+    await handler({method:'POST',headers:{authorization},body},response);
+    return result;
+  }
+  const reply=await call({action:'options'});
+  assert.equal(reply.status,'ready');
+  assert.equal(reply.options['Café'],category);
+  assert.equal(reply.requestId,id);
+  const saved=await call({action:'register',amount:'12,50',category,requestId:id,date:'2026-11-30',concept:' '});
+  assert.equal(saved.status,'saved');
+  assert.equal(sent.p_amount,1250);
+  assert.equal(sent.p_concept,'Gasto');
+  assert.equal((await call({action:'options'},'')).status,'error');
 });
 
 test('a revocable shortcut can only append expenses to its linked book', async()=>{

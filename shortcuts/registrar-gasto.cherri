@@ -29,7 +29,12 @@ const selectedDay = rawAction("is.workflow.actions.ask", {
     "WFInputType": "Date",
     "WFAskActionDefaultAnswerDate": "${today}"
 })
-const isoDay = formatDate(selectedDay, "Custom", "yyyy-MM-dd")
+const isoDay = rawAction("is.workflow.actions.format.date", {
+    "WFDate": "${selectedDay}",
+    "WFDateFormatStyle": "Custom",
+    "WFDateFormat": "yyyy-MM-dd",
+    "WFTimeFormatStyle": "None"
+})
 const result = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "POST", {
     "action": "register",
     "category": "{category}",
