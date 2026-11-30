@@ -1,9 +1,11 @@
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {House,CreditCard,ChartNoAxesColumn,ChartPie,Plus,Settings,Leaf,X} from 'lucide-react';
+import {House,CreditCard,ChartNoAxesColumn,ChartPie,Plus,Settings,Leaf,X,Search} from 'lucide-react';
 import {supabase,readBook,watchBook,synchronize,editBook,dirty,resolve} from './sync';
-import {validate,today as bookToday,balanceSeries,normalize,day,monthStart,monthLabel,kinds} from './core';
-import {Home,Accounts,Summary,Card,Row,Icon,MonthPicker,same} from './screens';
+import {validate,today as bookToday,balanceSeries,normalize,day,dateLabel,monthStart,monthLabel,kinds,months,activity,euro} from './core';
+import {Home,Accounts,Summary,Card,Row,Icon,MonthPicker,same,find} from './screens';
+import {Chart} from './charts';
+import {inRange,matchesMovement} from './dashboard';
 import {Editor} from './editors';
 import {ShortcutSettings} from './ShortcutSettings';
 import {Plan} from './Planning';
@@ -62,10 +64,12 @@ function LedgerApp({user}) {
   const requestedMonth=new URLSearchParams(location.search).get('resumen');
   const reportMonth=/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth??'')?requestedMonth:null;
   const [state,setState]=useState(null),[status,setStatus]=useState('Descargando tu libro…'),[tab,setTab]=useState(reportMonth?'Resumen':'Inicio');
-  const [panel,open]=useState(location.pathname===quickPath?{type:'movement',quick:true}:null);
+  const [panel,setPanel]=useState(location.pathname===quickPath?{type:'movement',quick:true}:null);
+  const [closing,setClosing]=useState(false),[saved,setSaved]=useState('');
   const [notice,setNotice]=useState('');
   const [active,setActive]=useState(0);
-  const syncTask=useRef(null), alive=useRef(true);
+  const syncTask=useRef(null), alive=useRef(true),closeTimer=useRef(null),toastTimer=useRef(null);
+  useEffect(()=>()=>{clearTimeout(closeTimer.current);clearTimeout(toastTimer.current);},[]);
   const runSync=()=>{
     if(syncTask.current)return syncTask.current;
     const task=(async()=>{
@@ -96,10 +100,26 @@ function LedgerApp({user}) {
     setState(next);setStatus('Cambios pendientes');
     runSync().then(async()=>{if(dirty(await readBook(owner)))runSync();}).catch(()=>{});
   }
+  function open(next) {
+    clearTimeout(closeTimer.current);
+    setClosing(false);
+    setPanel(next);
+  }
   function close() {
     if(panel?.returnTo){open(panel.returnTo);return;}
-    if(location.pathname===quickPath)history.replaceState(null,'','/');
-    open(null);
+    if(closing)return;
+    const finish=()=>{
+      if(location.pathname===quickPath)history.replaceState(null,'','/');
+      open(null);
+    };
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
+    setClosing(true);
+    closeTimer.current=setTimeout(finish,220);
+  }
+  function showSaved(message) {
+    clearTimeout(toastTimer.current);
+    setSaved(message);
+    toastTimer.current=setTimeout(()=>setSaved(''),2700);
   }
   async function signOut() {
     if(dirty(await readBook(owner))&&!confirm('Hay cambios pendientes. ¿Conservarlos en este dispositivo y cerrar sesión?'))return;
@@ -130,35 +150,75 @@ function LedgerApp({user}) {
     <nav aria-label="Pestañas">{tabs.slice(0,2).map(([label,Graphic])=><Tab key={label} {...{label,Graphic,tab,setTab}}/>)}
       <button className="add" aria-label="Nuevo movimiento" onClick={()=>open({type:'movement'})}><Plus size={30}/></button>
       {tabs.slice(2).map(([label,Graphic])=><Tab key={label} {...{label,Graphic,tab,setTab}}/>)}</nav>
-    {panel&&<Sheet title={titles[panel.type]} close={close}>
+    {saved&&<div className="saved-toast" role="status">{saved}</div>}
+    {panel&&<Sheet title={titles[panel.type]} {...{close,closing}} movement={panel.type==='movement'}>
       {panel.type==='settings'?<SettingsBody {...{user,state,runSync,open,signOut,commit,notice,setNotice}}/>:
        panel.type==='categories'?<><button className="primary" onClick={()=>open({type:'category',returnTo:panel})}>Nueva categoría</button>
          {['expense','income'].map(kind=><Card key={kind} title={kind==='expense'?'Gastos':'Ingresos'}>{ledger.categories.filter(c=>c.kind===kind).map(c=><button className="row" key={c.id} onClick={()=>open({type:'category',item:c,returnTo:panel})}><Icon icon={c.icon}/>{c.name}</button>)}</Card>)}</>:
        panel.type==='list'?<MovementList key={panel.category??'all'} {...{panel,ledger,today,open}}/>:
        panel.type==='csv'?<CSVReview {...{ledger,commit,close}}/>:
-       <Editor key={panel.type+':'+(panel.item?.id??'new')+':'+(panel.kind??'')} {...{panel,ledger,today,commit,open,close,balances}}/>}
+       <Editor key={panel.type+':'+(panel.item?.id??'new')+':'+(panel.kind??'')} {...{panel,ledger,today,commit,open,close,balances,showSaved}}/>}
     </Sheet>}
   </div>;
 }
 function Tab({label,Graphic,tab,setTab}){return <button aria-current={tab===label?'page':undefined} onClick={()=>setTab(label)}><Graphic size={22}/><span>{label}</span></button>;}
-function Sheet({title,close,children}) {
+function Sheet({title,close,closing,movement,children}) {
   const ref=useRef(null);
-  useEffect(()=>{const dialog=ref.current;dialog.showModal();return()=>{if(dialog.open)dialog.close();};},[]);
-  return <dialog ref={ref} onCancel={e=>{e.preventDefault();close();}}><div className="sheet-header"><h2>{title}</h2><button className="icon" aria-label="Cerrar" onClick={close}><X/></button></div><div className="sheet-body">{children}</div></dialog>;
+  const backdrop=useRef(false);
+  useEffect(()=>{
+    const dialog=ref.current,trigger=document.activeElement;
+    dialog.showModal();
+    return()=>{if(dialog.open)dialog.close();trigger?.focus({preventScroll:true});};
+  },[]);
+  return <dialog ref={ref} className={movement?'movement-sheet':undefined} aria-labelledby="sheet-title" data-closing={closing||undefined}
+    onPointerDown={e=>{backdrop.current=e.target===e.currentTarget;}}
+    onClick={e=>{if(backdrop.current&&e.target===e.currentTarget)close();}}
+    onCancel={e=>{e.preventDefault();close();}}><div className="sheet-header"><h2 id="sheet-title">{title}</h2>
+    <button className="icon" aria-label="Cerrar" onClick={close} disabled={closing}><X/></button></div><div className="sheet-body" inert={closing}>{children}</div></dialog>;
 }
 function MovementList({panel,ledger,today,open}) {
   const [month,setMonth]=useState(panel.month??monthStart(today)),[account,setAccount]=useState(panel.account??''),[category,setCategory]=useState(panel.category??'');
+  const [query,setQuery]=useState(panel.query??''),[scope,setScope]=useState(panel.scope??(panel.allMonths?'all':'month')),[limit,setLimit]=useState(25);
+  const fixed=Boolean(panel.range||panel.through);
+  const history=panel.categoryHistory?months(ledger,monthStart(today)).map(m=>({...m,expense:m.categories.get(normalize(category))??0})):null;
+  const searched=Boolean(query.trim());
+  const dateTitle=panel.range?dateLabel(panel.range.start)+' – '+dateLabel(panel.range.end.subtract({days:1}))+' '+panel.range.end.subtract({days:1}).year:monthLabel(month,true);
   const entries=ledger.entries.filter(e=>{
-    const date=day(e.date,ledger);
-    return date.year===month.year&&date.month===month.month&&(!panel.through||date.toString()<=panel.through.toString())&&
-      (!panel.expenseOnly||e.kind==='expense')&&
-      (!account||same(account,e.accountID)||same(account,e.destinationAccountID))&&(!category||same(category,e.categoryID));
+    if((panel.expenseOnly&&e.kind!=='expense')||(account&&!same(account,e.accountID)&&!same(account,e.destinationAccountID))||(category&&!same(category,e.categoryID)))return false;
+    if(fixed||scope==='month'){
+      const date=day(e.date,ledger);
+      if(panel.range&&!inRange(date,panel.range))return false;
+      if(!panel.range&&(date.year!==month.year||date.month!==month.month||(panel.through&&date.toString()>panel.through.toString())))return false;
+    }
+    return !searched||matchesMovement(e,query,[find(ledger.accounts,e.accountID)?.name,find(ledger.accounts,e.destinationAccountID)?.name,find(ledger.categories,e.categoryID)?.name].join(' '));
   }).sort((a,b)=>b.date.localeCompare(a.date));
-  return <>{panel.through? <p className="muted">{monthLabel(month,true)} · hasta el día {panel.through.day}</p> : <MonthPicker month={month} set={setMonth}/>}
-    {!panel.category&&<div className="filters"><select aria-label="Cuenta" value={account} onChange={e=>setAccount(e.target.value)}><option value="">Todas las cuentas</option>{ledger.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
-    <select aria-label="Categoría" value={category} onChange={e=>setCategory(e.target.value)}><option value="">Todas las categorías</option>{ledger.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
-    {entries.map(e=><Row key={e.id} ledger={ledger} entry={e} open={item=>open({type:'movement',item,returnTo:{...panel,month,account,category}})}/>)}
-    {!entries.length&&<p className="muted">Sin movimientos para estos filtros.</p>}</>;
+  const changeMonth=value=>{setMonth(value);setLimit(25);};
+  return <>
+    {history&&<CategoryHistory {...{ledger,history,month,today,category,changeMonth}}/>}
+    <label className="movement-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="Buscar movimientos" placeholder="Concepto o importe" value={query} onChange={e=>{setQuery(e.target.value);setLimit(25);}}/></label>
+    {!fixed&&!history&&<select aria-label="Intervalo de búsqueda" value={scope} onChange={e=>{setScope(e.target.value);setLimit(25);}}><option value="all">Todos los meses</option><option value="month">Mes seleccionado</option></select>}
+    {fixed?<small className="muted">{dateTitle}{panel.through?' · hasta el día '+panel.through.day:''}</small>:
+      scope==='month'&&<MonthPicker month={month} set={changeMonth}/>}
+    {!panel.category&&!fixed&&<div className="filters"><select aria-label="Cuenta" value={account} onChange={e=>{setAccount(e.target.value);setLimit(25);}}><option value="">Todas las cuentas</option>{ledger.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
+    <select aria-label="Categoría" value={category} onChange={e=>{setCategory(e.target.value);setLimit(25);}}><option value="">Todas las categorías</option>{ledger.categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
+    <small aria-live="polite">{entries.length} {entries.length===1?'movimiento':'movimientos'}</small>
+    <div className="rows">{entries.slice(0,limit).map(e=><Row key={e.id} {...{ledger,scope:account}} entry={e} open={item=>open({type:'movement',item,returnTo:{...panel,month,account,category,query,scope}})}/>)}</div>
+    {!entries.length&&<p className="muted">Sin movimientos para estos filtros.</p>}
+    {entries.length>limit&&<button className="link" onClick={()=>setLimit(value=>value+25)}>Mostrar más movimientos</button>}</>;
+}
+function CategoryHistory({ledger,history,month,today,category,changeMonth}) {
+  const id=normalize(category);
+  const current=activity(ledger,month,month.add({months:1})).categories.get(id)??0;
+  const prior=history.filter(row=>row.date.toString()<monthStart(today).toString()).slice(-3);
+  const average=prior.length?Math.round(prior.reduce((sum,row)=>sum+row.expense,0)/prior.length):null;
+  const budget=ledger.budgets.filter(rule=>same(rule.categoryID,id)&&day(rule.month,ledger).toString()<=month.toString()).sort((a,b)=>b.month.localeCompare(a.month))[0]?.amount;
+  return <Card title="Histórico de gasto">
+    <div className="heading-row"><strong>{euro(current)}</strong><small>{monthLabel(month,true)}</small></div>
+    {budget!=null&&<small>{euro(current)} de {euro(budget)} de presupuesto</small>}
+    {average!=null&&<small>Media de los últimos {prior.length} meses cerrados · {euro(average)}</small>}
+    <Chart rows={history.map(row=>({...row,label:monthLabel(row.date)}))} series={['expense']} label="Gasto mensual de la categoría" variant="monthly"
+      selected={history.findIndex(row=>row.date.equals(month))} onSelect={index=>changeMonth(history[index].date)}/>
+  </Card>;
 }
 function download(name,body,type) {
   const url=URL.createObjectURL(new Blob([body],{type}));

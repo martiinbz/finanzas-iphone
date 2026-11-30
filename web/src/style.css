@@ -101,6 +101,29 @@ header .icon{color:var(--muted)}
 .summary-filters .month-picker .icon{min-width:32px;padding:4px}
 .summary-filters .month-picker svg{width:14px;height:14px}
 .summary-filters select{width:auto;max-width:100%;border:0;border-radius:99px;font-size:.79rem;color:var(--muted);padding-inline:12px}
+.summary-period{flex:1 1 177px}
+.summary-filters select{flex:1 1 135px;min-width:0}
+.summary-period strong{text-align:center;white-space:normal}
+.summary-balance .worth{gap:6px}
+.summary-delta{padding:7px 10px;border-radius:12px;background:var(--input);justify-self:start}
+.balance-break{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--border);padding-top:12px}
+.balance-break>div,.pace-metrics>div{display:grid;gap:5px;overflow-wrap:anywhere}
+.balance-break>div+div{border-left:1px solid var(--border);padding-left:12px}
+.balance-break strong{font-size:clamp(1.1rem,5vw,1.5rem);font-variant-numeric:tabular-nums}
+.balance-rate{border-top:1px solid var(--border);padding-top:9px}
+.pace-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pace-metrics strong{font-size:.91rem;font-variant-numeric:tabular-nums}
+.account-rail{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:none;position:relative}
+.account-rail::-webkit-scrollbar{display:none}
+.account-slide{flex:0 0 calc(100% - 24px);min-height:140px;align-content:center;padding:18px;border-radius:var(--radius);background:var(--card);scroll-snap-align:start}
+.account-slide:last-child{scroll-snap-align:end}
+.account-controls{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:5px;align-items:center}
+.account-controls select{border:0;border-radius:99px}
+.account-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.account-actions button{display:grid;justify-items:center;align-content:center;gap:5px;font-size:.82rem;min-height:57px;padding-inline:4px}
+.movement-search{display:flex;align-items:center;gap:8px;padding-inline:11px;border:1px solid var(--border);background:var(--input);border-radius:11px;color:var(--muted)}
+.movement-search input{border:0;padding-inline:0;color:var(--ink);background:transparent}
+.movement-search svg{flex:none}
 .pace-comparison{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .pace-comparison strong{font-weight:660;font-size:1.84rem;letter-spacing:-.04em}
 .pace-comparison small,.income-footnote{color:var(--teal)}
@@ -135,10 +158,28 @@ nav button[aria-current=page]{color:var(--green);font-weight:650}
 nav .add{background:var(--green);color:var(--accent-ink);border-radius:14px;width:44px;height:44px;place-self:center;place-items:center}
 nav .add svg{width:23px;height:23px;stroke-width:1.8}
 dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,620px);max-width:none;max-height:min(90dvh,850px);overflow:hidden;border:1px solid var(--border);border-radius:21px 21px 0 0;background:var(--bg);padding:0}
-dialog[open]{display:flex;flex-direction:column}
-dialog::backdrop{background:#0008}
+dialog[open]{display:flex;flex-direction:column;animation:sheet-in 240ms cubic-bezier(.22,.75,.24,1) both}
+dialog::backdrop{background:#050c0fb0;animation:veil-in 220ms ease both}
+dialog[data-closing=true]{animation:sheet-out 220ms ease-in both;pointer-events:none}
+dialog[data-closing=true]::backdrop{animation:veil-out 220ms ease both}
 .sheet-header{padding:8px 16px;background:var(--card);border-bottom:1px solid var(--border);flex-shrink:0}
 .sheet-body{display:grid;gap:13px;overflow:auto;overscroll-behavior:contain;padding:16px 16px max(20px,env(safe-area-inset-bottom));min-height:0}
+.movement-sheet{background:var(--card)}
+.movement-sheet form{gap:11px}
+.movement-sheet .save{width:100%}
+.movement-amount{text-align:center;color:var(--muted);gap:3px}
+.movement-amount input{border:0;background:transparent;font-size:2.3rem;line-height:1.12;text-align:center;font-weight:650;color:var(--green)}
+.movement-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.movement-fields label:only-child{grid-column:1/-1}
+.movement-note summary{padding-block:5px;color:var(--teal)}
+.movement-note label{margin-top:5px}
+.saved-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(69px + env(safe-area-inset-bottom));z-index:3;width:min(calc(100% - 28px),560px);padding:13px 15px;background:var(--soft);border:1px solid var(--border);border-radius:14px;color:var(--green);box-shadow:0 5px 24px #0004;animation:toast-in 200ms ease-out both}
+@keyframes sheet-in{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes sheet-out{from{transform:translateY(0)}to{transform:translateY(100%)}}
+@keyframes veil-in{from{opacity:0}to{opacity:1}}
+@keyframes veil-out{from{opacity:1}to{opacity:0}}
+@keyframes toast-in{from{transform:translate(-50%,8px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){dialog[open],dialog::backdrop,.saved-toast{animation:none}}
 .icon-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px}
 .icon-grid button{display:grid;place-items:center;padding:0}
 .filters{display:flex;gap:8px}.filters select{flex:1 1 125px}

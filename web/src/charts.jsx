@@ -25,7 +25,10 @@ export function Chart({rows,series,line=false,label,format=euro,selected,onSelec
   const x=i=>line&&rows.length>1?start+i*width/(rows.length-1):start+(i+.5)*slot;
   const selection=selected??active;
   const selectedRow=rows[selection];
-  const tickIndices=pace?new Set([0,9,19,rows.length-1]):new Set(Array.from({length:Math.min(6,rows.length)},(_,i)=>Math.round(i*(rows.length-1)/Math.max(1,Math.min(6,rows.length)-1))));
+  const tickCount=Math.min(pace?4:6,rows.length);
+  const tickIndices=new Set(Array.from({length:tickCount},(_,i)=>Math.round(i*(rows.length-1)/Math.max(1,tickCount-1))));
+  const primary=series[0];
+  const pointIndex=Number.isFinite(selectedRow?.[primary])?selection:rows.findLastIndex(row=>Number.isFinite(row[primary]));
   const zero=y(0);
   const coord=(row,i,key)=>x(i)+','+y(row[key]);
   return <div className={'chart chart-'+variant}>
@@ -44,7 +47,7 @@ export function Chart({rows,series,line=false,label,format=euro,selected,onSelec
           strokeWidth={key==='previous'?1.2:hero?2:1.8} strokeDasharray={key==='previous'?'6 4':undefined}
           strokeLinejoin="round" strokeLinecap="round"
           points={rows.flatMap((row,i)=>Number.isFinite(row[key])?[coord(row,i,key)]:[]).join(' ')}/>)}
-        {(hero||pace||rows.length===1||selectedRow)&&<circle cx={x(selection??rows.length-1)} cy={y((selectedRow??rows.at(-1))[series[0]])} r="3.5" fill={colors[series[0]]??colors.worth}/>}
+        {pointIndex>=0&&(hero||pace||rows.length===1||selectedRow)&&<circle cx={x(pointIndex)} cy={y(rows[pointIndex][primary])} r="3.5" fill={colors[primary]??colors.worth}/>}
       </>:
       rows.map((row,i)=>series.map((key,j)=>{
         const value=row[key];
@@ -52,7 +55,7 @@ export function Chart({rows,series,line=false,label,format=euro,selected,onSelec
         const w=Math.min(monthly?29:24,slot*.68/series.length);
         const px=x(i)+(j-(series.length-1)/2)*(w+2)-w/2;
         return <rect key={key+i} x={px} y={Math.min(zero,y(value))} width={w} height={Math.abs(zero-y(value))} rx={Math.min(3,w/2)}
-          fill={monthly&&selected!==i?'var(--bar-muted)':value<0?colors.expense:colors[key]}><title>{row.label} · {format(value)}</title></rect>;
+          fill={monthly&&selected!==i?'var(--bar-muted)':value<0?colors.expense:colors[key]} opacity={key==='savings'&&selection!=null&&selection!==i ? .54 : 1}><title>{row.label} · {format(value)}</title></rect>;
       }))}
       {!hero&&rows.map((row,i)=>tickIndices.has(i)?<text key={i} x={x(i)} y={extent-5} textAnchor={line&&i===rows.length-1?'end':'middle'}>{row.label}</text>:null)}
     </svg>

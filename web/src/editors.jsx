@@ -5,7 +5,7 @@ import {icons,kinds,types,euro,money,day,instant,normalize,upsert,dateLabel} fro
 const uuid=()=>crypto.randomUUID();
 const inputMoney=cents=>cents==null?'':String(cents/100);
 const label=(title,field)=><label>{title}{field}</label>;
-export function Editor({panel,ledger,today,commit,open,close,balances}) {
+export function Editor({panel,ledger,today,commit,open,close,balances,showSaved}) {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [kind,setKind]=useState(panel.item?.kind??panel.kind??'expense');
@@ -20,7 +20,10 @@ export function Editor({panel,ledger,today,commit,open,close,balances}) {
   function form(action,fields,extra) {
     return <form onSubmit={e=>{
       e.preventDefault();
-      if(!busy)save(action(new FormData(e.currentTarget)));
+      if(!busy)save(action(new FormData(e.currentTarget)),()=>{
+        close();
+        if(panel.type==='movement')showSaved(item?'Movimiento actualizado':kinds[kind]+' '+(kind==='transfer'||kind==='valuation'?'guardada':'guardado'));
+      });
     }}>{fields}{extra}<button className="primary save" disabled={busy}>Guardar</button></form>;
   }
   const remove=(what,action)=><button type="button" className="danger" disabled={busy} onClick={()=>{if(confirm('¿Eliminar '+what+'?'))save(action);}}>Eliminar {what}</button>;
@@ -31,19 +34,23 @@ export function Editor({panel,ledger,today,commit,open,close,balances}) {
     const categories=ledger.categories.filter(c=>c.kind===kind);
     content=accounts.length?form(f=>book=>{
       const entry={id:item?.id??uuid(),kind,amount:money(f.get('amount'),kind==='valuation'),accountID:f.get('account'),
-        concept:String(f.get('concept')).trim(),note:String(f.get('note')??item?.note??'').trim(),date:instant(f.get('date'),book.ledger)};
+        concept:String(f.get('concept')).trim()||find(categories,f.get('category'))?.name||kinds[kind],note:String(f.get('note')??item?.note??'').trim(),date:instant(f.get('date'),book.ledger)};
       if(kind==='transfer')entry.destinationAccountID=f.get('destination');
       if(kind==='income'||kind==='expense')entry.categoryID=f.get('category');
       book.ledger.entries=upsert(book.ledger.entries,entry);
     },<>
       {!panel.quick&&<Segments label="Tipo de movimiento" items={Object.entries(kinds)} selected={kind} set={setKind}/>}
-      {label(kind==='valuation'?'Valor total en euros':'Importe en euros',field('amount',inputMoney(item?.amount),{inputMode:'decimal',required:true,autoFocus:panel.quick,placeholder:'0,00'}))}
-      {(kind==='income'||kind==='expense')&&label('Categoría',<select key={kind} name="category" aria-label="Categoría" required defaultValue={item?.categoryID??''}><option value="" disabled>Selecciona una categoría</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>)}
-      {label('Concepto',field('concept',item?.concept,{required:true,maxLength:300,placeholder:'Ej. Café'}))}
-      {label('Fecha',field('date',item?day(item.date,ledger).toString():today.toString(),{type:'date',required:true}))}
+      <label className="movement-amount">{kind==='valuation'?'Valor total en euros':'Importe en euros'}
+        {field('amount',inputMoney(item?.amount),{inputMode:'decimal',required:true,autoFocus:panel.quick,placeholder:'0,00'})}
+      </label>
+      <div className="movement-fields">
+        {(kind==='income'||kind==='expense')&&label('Categoría',<select key={kind} name="category" aria-label="Categoría" required defaultValue={item?.categoryID??''}><option value="" disabled>Selecciona una categoría</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>)}
+        {label('Fecha',field('date',item?day(item.date,ledger).toString():today.toString(),{type:'date',required:true}))}
+      </div>
+      <label><span>Concepto <small className="muted">Opcional</small></span>{field('concept',item?.concept,{maxLength:300,placeholder:'Ej. Café'})}</label>
       {label(kind==='transfer'?'Cuenta de origen':'Cuenta',<select name="account" required defaultValue={item?.accountID??panel.account??accounts[0].id}>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>)}
       {kind==='transfer'&&label('Cuenta de destino',<select name="destination" defaultValue={item?.destinationAccountID??''} required><option value="" disabled>Selecciona una cuenta</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>)}
-      {!panel.quick&&label('Nota opcional',<textarea name="note" defaultValue={item?.note} maxLength={5000}/>)}
+      {!panel.quick&&<details className="movement-note" open={Boolean(item?.note)}><summary>{item?.note?'Nota':'Añadir nota'}</summary>{label('Nota opcional',<textarea name="note" defaultValue={item?.note} maxLength={5000}/>)}</details>}
     </>,item&&remove('movimiento',book=>{book.ledger.entries=book.ledger.entries.filter(e=>!same(e.id,item.id));})):
     <><p>Crea una cuenta activa para registrar movimientos.</p><button className="primary" onClick={()=>open({type:'account',returnTo:panel})}>Crear cuenta</button></>;
   } else if(panel.type==='account') {
