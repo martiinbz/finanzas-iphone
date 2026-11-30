@@ -23,7 +23,6 @@ jobs:
         run: |
           bin=$(find compiler -type f -name 'cherri*' | head -1)
           chmod +x "$bin"
-          "$bin" --help
           mkdir -p output
           "$bin" shortcuts/registrar-gasto.cherri --skip-sign --output=output/Registrar-gasto-unsigned.shortcut
           ls -la output

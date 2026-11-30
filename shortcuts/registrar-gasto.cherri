@@ -14,7 +14,8 @@ if !@ready {
     showNotification("{data['message']}", "Finanzas", false)
     stop()
 }
-const options = getValue(data, "options")
+const rawOptions = getValue(data, "options")
+const options = getDictionary(rawOptions)
 const labels = getKeys(options)
 const chosen = chooseFromList(labels, "Categoría")
 const category = getValue(options, "{chosen}")
