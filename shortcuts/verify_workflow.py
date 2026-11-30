@@ -14,6 +14,10 @@ assert asks[2]["WFInputType"] == "Date"
 default = asks[2]["WFAskActionDefaultAnswerDate"]
 assert default["WFSerializationType"] == "WFTextTokenAttachment", default
 assert default["Value"]["Type"] == "ActionOutput", default
+formatter = params[names.index("format.date")]
+assert formatter["WFDateFormatStyle"] == formatter["WFDateFormat"] == "Custom", formatter
+assert formatter["WFDateFormatString"] == "yyyy-MM-dd", formatter
+assert formatter["WFDate"]["Value"]["OutputUUID"] == asks[2]["UUID"], formatter
 assert names.index("choosefromlist") < params.index(asks[1]) < params.index(asks[2])
 reads = [p.get("WFDictionaryKey") for kind, p in zip(names, params) if kind == "getvalueforkey"]
 for key in ("status", "options", "requestId", "message"):

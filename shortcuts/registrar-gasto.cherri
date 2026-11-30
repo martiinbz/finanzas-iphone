@@ -1,4 +1,4 @@
-#define name Registrar gasto en Finanzas Web
+#define name Registrar gasto en Finanzas Web v3
 #include 'actions/web'
 #include 'actions/calendar'
 #question financeKey "Pega la clave de Ajustes de Finanzas web" ""
@@ -10,7 +10,8 @@ action 'ask' askExpenseDay(date today: 'WFAskActionDefaultAnswerDate'): date {
 
 action 'format.date' expenseDateISO(date selected: 'WFDate'): text {
     "WFDateFormatStyle": "Custom",
-    "WFDateFormat": "yyyy-MM-dd",
+    "WFDateFormat": "Custom",
+    "WFDateFormatString": "yyyy-MM-dd",
     "WFTimeFormatStyle": "None"
 }
 

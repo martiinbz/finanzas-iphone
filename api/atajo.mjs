@@ -4,11 +4,27 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function centsFromInput(raw) {
   if (typeof raw !== 'number' && typeof raw !== 'string') return null;
-  const value = String(raw).trim().replace(',', '.');
+  const text = String(raw).trim();
+  const grouped = /^\d{1,3}(?:[. \u00a0\u202f]\d{3})+,\d{1,2}$/.test(text)
+    ? text.replace(/[. \u00a0\u202f]/g, '')
+    : text;
+  const value = grouped.replace(',', '.');
   if (!/^\d{1,11}(\.\d{1,2})?$/.test(value)) return null;
   const [whole, decimal = ''] = value.split('.');
   const cents = Number(whole) * 100 + Number(decimal.padEnd(2, '0'));
   return cents > 0 && cents <= 1_000_000_000_000 ? cents : null;
+}
+
+export function dateFromInput(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(text);
+  const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  if (!iso && !local) return null;
+  const [year, month, day] = iso ? iso.slice(1) : [local[3],local[2],local[1]];
+  const canonical = year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0');
+  const parsed = new Date(canonical+'T00:00:00Z');
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0,10) === canonical ? canonical : null;
 }
 
 export default async function handler(req, res) {
@@ -28,12 +44,13 @@ export default async function handler(req, res) {
   const args = {p_token:token,p_action:action};
   if (action === 'register') {
     const cents = centsFromInput(amount);
-    if (!cents || (concept != null && (typeof concept !== 'string' || concept.trim().length > 300)) ||
-        typeof category !== 'string' || !uuid.test(category) || typeof requestId !== 'string' || !uuid.test(requestId) ||
-        typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return fail('Revisa el importe, la categoría, el concepto y la fecha.');
-    }
-    Object.assign(args,{p_category:category,p_amount:cents,p_concept:concept?.trim() || 'Gasto',p_day:date,p_request:requestId});
+    if (!cents) return fail('El importe debe ser positivo y tener como máximo dos decimales.');
+    if (typeof category !== 'string' || !uuid.test(category.trim())) return fail('Atajos no envió la categoría elegida. Selecciónala de nuevo.');
+    if (concept != null && (typeof concept !== 'string' || concept.trim().length > 300)) return fail('El concepto admite hasta 300 caracteres.');
+    const day = dateFromInput(date);
+    if (!day) return fail('Atajos no envió una fecha válida. Descarga la versión más reciente del atajo en Finanzas.');
+    if (typeof requestId !== 'string' || !uuid.test(requestId.trim())) return fail('Atajos no envió el identificador de guardado. Vuelve a ejecutar el atajo.');
+    Object.assign(args,{p_category:category.trim(),p_amount:cents,p_concept:concept?.trim() || 'Gasto',p_day:day,p_request:requestId.trim()});
   }
   try {
     const response = await fetch(endpoint,{
