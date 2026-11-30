@@ -8,6 +8,7 @@ import {Editor} from './editors';
 import {ShortcutSettings} from './ShortcutSettings';
 import {Plan} from './Planning';
 import {CSVReview} from './CSVReview';
+import {NotificationSettings,disableMonthlyPush} from './NotificationSettings';
 import './style.css';
 
 const quickPath='/nuevo-gasto';
@@ -58,7 +59,9 @@ function App() {
 const tabs=[['Inicio',House],['Cuentas',CreditCard],['Plan',ChartNoAxesColumn],['Resumen',ChartPie]];
 function LedgerApp({user}) {
   const owner=normalize(user.id);
-  const [state,setState]=useState(null),[status,setStatus]=useState('Descargando tu libro…'),[tab,setTab]=useState('Inicio');
+  const requestedMonth=new URLSearchParams(location.search).get('resumen');
+  const reportMonth=/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth??'')?requestedMonth:null;
+  const [state,setState]=useState(null),[status,setStatus]=useState('Descargando tu libro…'),[tab,setTab]=useState(reportMonth?'Resumen':'Inicio');
   const [panel,open]=useState(location.pathname===quickPath?{type:'movement',quick:true}:null);
   const [notice,setNotice]=useState('');
   const [active,setActive]=useState(0);
@@ -100,6 +103,7 @@ function LedgerApp({user}) {
   }
   async function signOut() {
     if(dirty(await readBook(owner))&&!confirm('Hay cambios pendientes. ¿Conservarlos en este dispositivo y cerrar sesión?'))return;
+    await disableMonthlyPush().catch(()=>{});
     const {error}=await supabase.auth.signOut({scope:'local'});
     if(error)setNotice(error.message);
   }
@@ -114,9 +118,9 @@ function LedgerApp({user}) {
       try{setState(await resolve(owner,local));runSync();}catch(e){setNotice(e.message);}
     }}>{text}</button>)}</div>{notice&&<p role="alert">{notice}</p>}
   </Card></main>;
-  const props={ledger,today,open,balances};
+  const props={ledger,today,open,balances,initialMonth:reportMonth?monthStart(reportMonth+'-01'):null};
   const Screen={Inicio:Home,Cuentas:Accounts,Plan,Resumen:Summary}[tab];
-  const titles={movement:panel?.quick?'Nuevo gasto rápido':panel?.item?'Editar movimiento':'Nuevo movimiento',account:panel?.item?'Editar cuenta':'Nueva cuenta',accountDetail:panel?.item?.name,category:panel?.item?'Editar categoría':'Nueva categoría',budget:'Presupuesto mensual',goal:panel?.item?'Editar meta':'Nueva meta',csv:'Importar movimientos CSV',settings:'Ajustes',categories:'Categorías',list:panel?.title??'Movimientos'};
+  const titles={movement:panel?.quick?'Nuevo gasto rápido':panel?.item?'Editar movimiento':'Nuevo movimiento',account:panel?.item?'Editar cuenta':'Nueva cuenta',accountDetail:panel?.item?.name,category:panel?.item?'Editar categoría':'Nueva categoría',budget:'Presupuesto mensual',goal:panel?.item?'Editar meta':'Nueva meta',monthlyGoal:'Meta de ahorro mensual',csv:'Importar movimientos CSV',settings:'Ajustes',categories:'Categorías',list:panel?.title??'Movimientos'};
   return <div className="shell">
     <main className="screen" key={tab}>
       <header><h1>{tab}</h1><button className="icon" aria-label="Ajustes" onClick={()=>{setNotice('');open({type:'settings'});}}><Settings/></button></header>
@@ -175,6 +179,7 @@ function SettingsBody({user,state,runSync,open,signOut,commit,notice,setNotice})
     <Card title="Tu cuenta"><p>{user.email}</p><p className="muted">{state.confirmedAt?'Última confirmación · '+new Date(state.confirmedAt).toLocaleString('es-ES'):'Pendiente de primer guardado'}</p>
       <div className="actions"><button onClick={()=>runSync().then(()=>setNotice('Consulta el estado de sincronización en Inicio.'))}>Sincronizar ahora</button><button className="danger" onClick={signOut}>Cerrar sesión</button></div></Card>
     <Card title="Categorías"><button onClick={()=>open({type:'categories',returnTo:{type:'settings'}})}>Gestionar categorías</button></Card>
+    <NotificationSettings/>
     <Card title="Datos y copias de seguridad"><div className="actions">
       <button onClick={()=>download('Finanzas.json',JSON.stringify(state.book,null,2),'application/json')}>Exportar JSON</button>
       <button onClick={()=>download('Movimientos.csv','\ufeff'+csv(state.book.ledger),'text/csv;charset=utf-8')}>Exportar CSV</button>

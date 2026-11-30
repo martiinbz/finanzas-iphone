@@ -94,6 +94,15 @@ export function Editor({panel,ledger,today,commit,open,close,balances}) {
       {label('Fecha objetivo (opcional)',field('due',item?.due??'',{type:'date'}))}
       <p className="muted caption">El importe reservado se usa para medir el progreso de tu meta.</p>
     </>,item&&remove('meta',book=>{book.ledger.goals=book.ledger.goals.filter(goal=>!same(goal.id,item.id));}));
+  } else if(panel.type==='monthlyGoal') {
+    const setTarget=amount=>book=>{
+      book.ledger.monthlySavingsTargets??={};
+      book.ledger.monthlySavingsTargets[today.toString().slice(0,7)]=amount;
+    };
+    content=form(f=>book=>setTarget(money(f.get('amount')))(book),<>
+      <p>Se aplica desde este mes y se repite hasta que lo cambies.</p>
+      {label('Objetivo al mes en euros',field('amount',inputMoney(panel.cap),{inputMode:'decimal',required:true}))}
+    </>,panel.cap!==null&&<button type="button" className="danger" disabled={busy} onClick={()=>save(setTarget(null))}>Quitar meta mensual</button>);
   } else if(panel.type==='budget') {
     const updateLimit=amount=>book=>{
       const month=instant(panel.month,book.ledger);

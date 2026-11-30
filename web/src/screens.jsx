@@ -93,8 +93,8 @@ export function Budgets({ledger,today,open}) {
   })}{!categories.length&&<p className="muted">Crea una categoría de gasto en Ajustes.</p>}</>;
 }
 function Progress({fraction,tone='red'}) {return <progress className={tone} value={Math.max(0,Math.min(fraction,1))} max={1} aria-label="Proporción"/>;}
-export function Summary({ledger,today,open,balances}) {
-  const [selected,setMonth]=useState(null),month=selected??monthStart(today),[account,setAccount]=useState(''),[group,setGroup]=useState('Semana'),[rate,setRate]=useState(false);
+export function Summary({ledger,today,open,balances,initialMonth=null}) {
+  const [selected,setMonth]=useState(initialMonth),month=selected??monthStart(today),[account,setAccount]=useState(''),[group,setGroup]=useState('Semana'),[rate,setRate]=useState(false);
   const filter=find(ledger.accounts,account)?account:'';
   const {now,before,previous,partial,previousDay}=comparison(ledger,month,today,filter);
   const monthly=months(ledger,month,filter);

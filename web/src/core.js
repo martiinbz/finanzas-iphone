@@ -39,6 +39,13 @@ export function validate(book) {
   need(book?.version===1 && book.ledger,'Formato de libro no compatible.');
   const ledger = book.ledger;
   ledger.budgets ??= [];
+  if (ledger.monthlySavingsTargets!==undefined) {
+    const targets=ledger.monthlySavingsTargets;
+    need(targets && typeof targets==='object' && !Array.isArray(targets) && Object.keys(targets).length<=1200,'Objetivos mensuales no válidos.');
+    for(const [month,amount] of Object.entries(targets)) {
+      need(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(month) && (amount===null || (validMoney(amount)&&amount>0)),'Meta mensual no válida.');
+    }
+  }
   // Older books have no goals. The existing ledger and backup format remain readable.
   if (ledger.goals!==undefined) {
     need(Array.isArray(ledger.goals) && ledger.goals.length<=1000,'Lista de metas no válida.');
