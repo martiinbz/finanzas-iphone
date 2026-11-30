@@ -14,6 +14,7 @@ let originalRevision=4;
 let row={user_id:user.id,revision:originalRevision,updated_at:new Date().toISOString(),payload};
 const token='eyJhbGciOiJIUzI1NiJ9.'+Buffer.from(JSON.stringify({sub:user.id,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.eA';
 const errors=[];
+let linkedAccount=null;
 const failures=[];
 page.on('pageerror',error=>errors.push(error.message));
 page.on('requestfailed',request=>failures.push([new URL(request.url()).pathname,request.failure()?.errorText]));
@@ -23,6 +24,15 @@ await page.route('https://oflerogsjjpjputcspcc.supabase.co/**',async route=>{
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
   if(path.endsWith('/auth/v1/token')) return route.fulfill({headers:cors,json:{access_token:token,refresh_token:'fixture',expires_in:3600,token_type:'bearer',user}});
   if(path.endsWith('/finance_snapshots')) return route.fulfill({headers:cors,json:[row]});
+  if(path.endsWith('/finance_expense_key')) {
+    const {p_action,p_account}=request.postDataJSON();
+    if(p_action==='create') {
+      linkedAccount=p_account;
+      return route.fulfill({headers:cors,json:{account:p_account,token:'a'.repeat(64)}});
+    }
+    if(p_action==='revoke') linkedAccount=null;
+    return route.fulfill({headers:cors,json:{account:linkedAccount}});
+  }
   if(path.endsWith('/put_finance_snapshot')){
     const body=request.postDataJSON();
     assert.equal(body.p_user_id,user.id);
@@ -79,6 +89,14 @@ await page.context().setOffline(false);
 await page.locator('.status').click().catch(()=>{});
 await page.waitForFunction(()=>!document.querySelector('.status'));
 assert.equal(row.payload.ledger.entries.at(-1).concept,'Compra sin conexión');
+await page.getByRole('button',{name:'Ajustes',exact:true}).click();
+await dialog.getByRole('heading',{name:'Doble toque con Atajos'}).waitFor();
+await dialog.getByRole('button',{name:'Generar clave',exact:true}).click();
+assert.equal(await dialog.getByLabel('Clave de instalación').inputValue(),'a'.repeat(64));
+assert.equal(linkedAccount,payload.ledger.accounts[0].id);
+await dialog.getByRole('button',{name:'Revocar clave',exact:true}).click();
+await dialog.getByText('Clave revocada.',{exact:true}).waitFor();
+assert.equal(linkedAccount,null);
 assert.deepEqual(errors,[]);
 console.log('OK: sesión, enlace rápido, movimiento, navegación, gráficos, presupuesto y guardado offline con sincronización.');
 }finally{await browser.close();}
