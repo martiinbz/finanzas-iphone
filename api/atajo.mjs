@@ -17,11 +17,18 @@ export function centsFromInput(raw) {
 
 export function dateFromInput(raw) {
   if (typeof raw !== 'string') return null;
-  const text = raw.trim();
+  const text = raw.trim().replace(/[\u200e\u200f\u061c]/g, '');
   const iso = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))?$/.exec(text);
-  const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
-  if (!iso && !local) return null;
-  const [year, month, day] = iso ? iso.slice(1) : [local[3],local[2],local[1]];
+  const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+\d{1,2}:\d{2}(?::\d{2})?)?$/.exec(text);
+  const written = /^(?:[a-záéíóú]+,\s*)?(\d{1,2})\s+(?:de\s+)?([a-z]+)\.?\s+(?:de[l]?\s+)?(\d{4})(?:[ ,]+\d{1,2}:\d{2}(?::\d{2})?)?$/i.exec(text);
+  const months = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const writtenMonth = written ? months.findIndex(name =>
+    name === written[2].toLowerCase() || (written[2].length >= 3 && name.startsWith(written[2].toLowerCase()))
+  ) + 1 : 0;
+  if (!iso && !local && !writtenMonth) return null;
+  const [year, month, day] = iso ? iso.slice(1) : local
+    ? [local[3],local[2],local[1]]
+    : [written[3],String(writtenMonth),written[1]];
   const canonical = year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0');
   const parsed = new Date(canonical+'T00:00:00Z');
   return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0,10) === canonical ? canonical : null;
@@ -47,8 +54,13 @@ export default async function handler(req, res) {
     if (!cents) return fail('El importe debe ser positivo y tener como máximo dos decimales.');
     if (typeof category !== 'string' || !uuid.test(category.trim())) return fail('Atajos no envió la categoría elegida. Selecciónala de nuevo.');
     if (concept != null && (typeof concept !== 'string' || concept.trim().length > 300)) return fail('El concepto admite hasta 300 caracteres.');
-    const day = dateFromInput(date);
-    if (!day) return fail('Atajos no envió una fecha válida. Descarga la versión más reciente del atajo en Finanzas.');
+    const day = dateFromInput(date) ?? dateFromInput(body.calendarDate);
+    if (!day) {
+      const sample = typeof date === 'string' ? date.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0,80) : '';
+      return fail(sample
+        ? 'Finanzas no pudo leer la fecha que envió Atajos: «'+sample+'». No se guardó el gasto.'
+        : 'Atajos envió la fecha vacía. No se guardó el gasto.');
+    }
     if (typeof requestId !== 'string' || !uuid.test(requestId.trim())) return fail('Atajos no envió el identificador de guardado. Vuelve a ejecutar el atajo.');
     Object.assign(args,{p_category:category.trim(),p_amount:cents,p_concept:concept?.trim() || 'Gasto',p_day:day,p_request:requestId.trim()});
   }
