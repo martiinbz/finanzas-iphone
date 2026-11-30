@@ -25,7 +25,8 @@ jobs:
           chmod +x "$bin"
           "$bin" --help
           mkdir -p output
-          "$bin" shortcuts/registrar-gasto.cherri --skip-sign -o output/Registrar-gasto-unsigned.shortcut
+          "$bin" shortcuts/registrar-gasto.cherri --skip-sign --output=output/Registrar-gasto-unsigned.shortcut
+          ls -la output
           shortcuts sign --mode anyone --input output/Registrar-gasto-unsigned.shortcut --output output/Registrar-gasto-Finanzas.shortcut
       - uses: actions/upload-artifact@v7
         if: always()

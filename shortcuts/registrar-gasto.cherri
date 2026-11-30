@@ -9,8 +9,8 @@ const response = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", 
     "action": "options"
 }, {"Authorization": "Bearer {key}"})
 const data = getDictionary(response)
-@ready = data['ok']
-if @ready != true {
+@ready = data['options']
+if !@ready {
     showNotification("{data['message']}", "Finanzas", false)
     stop()
 }
