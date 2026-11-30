@@ -3,8 +3,13 @@
 <style>html{color-scheme:light dark;font:16px system-ui}body{max-width:660px;margin:2rem auto;padding:0 1rem;line-height:1.55}li{margin:.6rem 0}code{overflow-wrap:anywhere}table{border-collapse:collapse}th,td{padding:.4rem .6rem;border:1px solid gray;text-align:left}</style></head><body>
 <a href="/">Volver a Finanzas</a><h1>Doble toque para registrar gastos</h1>
 <p>En Finanzas, abre Ajustes → Doble toque con Atajos, selecciona la cuenta y pulsa Generar clave. Conserva la clave en tu dispositivo.</p>
-<!-- shortcut-download -->
-<h2>Montaje manual</h2>
+<ol>
+<li>En el iPhone, <a href="/Registrar-gasto-Finanzas.shortcut" download>descarga Registrar gasto en Finanzas</a> y abre el archivo desde Descargas en Archivos.</li>
+<li>Añádelo a Atajos y pega la clave cuando te la pida. Si iOS omite esa pregunta, edita la primera acción «Texto» y pega ahí la clave.</li>
+<li>Ejecútalo una vez desde Atajos y permite la conexión al dominio de Finanzas cuando iOS la solicite.</li>
+<li>Ve a <strong>Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque</strong> y elige «Registrar gasto en Finanzas».</li>
+</ol>
+<details><summary>Montaje manual si iOS no abre el archivo</summary>
 <ol>
 <li>Crea un atajo llamado «Registrar gasto en Finanzas». Añade <strong>Texto</strong> y pega la clave generada.</li>
 <li>Añade <strong>Solicitar entrada</strong> de tipo Número, con el aviso «Importe en euros».</li>
@@ -20,5 +25,6 @@
 <li>Muestra una notificación con <code>message</code> de la segunda respuesta.</li>
 <li>Ejecuta el atajo una vez desde Atajos y permite la conexión al dominio de Finanzas cuando iOS la solicite. Luego elige el atajo en <strong>Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque</strong>.</li>
 </ol>
+</details>
 <p>Puedes revocar la clave desde Finanzas. Si generas otra, actualízala en la primera acción del atajo.</p>
 </body></html>
