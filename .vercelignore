@@ -4,7 +4,7 @@ Sources/
 Tests/
 docs/
 supabase/
-scripts/
+/scripts/
 artifacts/
 build/
 web/node_modules/
