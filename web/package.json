@@ -1,0 +1,23 @@
+{
+  "name": "finanzas-web",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build && node scripts/version-worker.mjs",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "type": "module",
+  "dependencies": {
+    "@js-temporal/polyfill": "^0.5.1",
+    "@supabase/supabase-js": "^2.119.2",
+    "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.84.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

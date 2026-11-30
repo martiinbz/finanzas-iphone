@@ -1,0 +1,84 @@
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+import {emptyBook} from '../src/core.js';
+
+const browser=await chromium.launch({channel:'chromium',executablePath:process.env.FINANZAS_CHROME});
+try {
+const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,colorScheme:'dark'});
+page.setDefaultTimeout(12000);
+const user={id:'dde00000-aaaa-4aaa-aaaa-000000000001',email:'fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2026-01-01T00:00:00Z',app_metadata:{},user_metadata:{}};
+const payload=emptyBook();
+payload.ledger.timeZoneIdentifier='Europe/Madrid';
+payload.ledger.accounts.push({id:'abc00000-aaaa-4aaa-aaaa-000000000001',name:'Banco de prueba',type:'bank',initialBalance:100000,openingDate:'2020-01-01T00:00:00Z',isArchived:false});
+let originalRevision=4;
+let row={user_id:user.id,revision:originalRevision,updated_at:new Date().toISOString(),payload};
+const token='eyJhbGciOiJIUzI1NiJ9.'+Buffer.from(JSON.stringify({sub:user.id,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.eA';
+const errors=[];
+const failures=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('requestfailed',request=>failures.push([new URL(request.url()).pathname,request.failure()?.errorText]));
+await page.route('https://oflerogsjjpjputcspcc.supabase.co/**',async route=>{
+  const request=route.request(), path=new URL(request.url()).pathname;
+  const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*'};
+  if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
+  if(path.endsWith('/auth/v1/token')) return route.fulfill({headers:cors,json:{access_token:token,refresh_token:'fixture',expires_in:3600,token_type:'bearer',user}});
+  if(path.endsWith('/finance_snapshots')) return route.fulfill({headers:cors,json:[row]});
+  if(path.endsWith('/put_finance_snapshot')){
+    const body=request.postDataJSON();
+    assert.equal(body.p_user_id,user.id);
+    if(body.p_expected_revision!==row.revision)return route.fulfill({headers:cors,status:409,json:{code:'40001'}});
+    row={...row,revision:row.revision+1,payload:body.p_payload};
+    return route.fulfill({headers:cors,json:[row]});
+  }
+  return route.fulfill({headers:cors,json:{}});
+});
+await page.goto('http://127.0.0.1:4173/nuevo-gasto');
+await page.getByLabel('Correo electrónico').fill(user.email);
+await page.getByLabel('Contraseña',{exact:true}).fill('fixture-password');
+await page.getByRole('button',{name:'Entrar'}).click();
+const dialog=page.getByRole('dialog');
+await dialog.getByLabel('Importe en euros').fill('12,50');
+await dialog.getByLabel('Categoría',{exact:true}).selectOption({label:'Restaurantes'});
+await dialog.getByLabel('Concepto').fill('Café de prueba');
+assert.match(await dialog.getByLabel('Fecha',{exact:true}).inputValue(),/^\d{4}-\d\d-\d\d$/);
+await dialog.getByRole('button',{name:'Guardar'}).click();
+await page.getByText('Café de prueba',{exact:true}).waitFor();
+await page.waitForFunction(()=>!document.querySelector('.status'));
+assert.equal(row.payload.ledger.entries.at(-1).amount,1250);
+console.log('Registro rápido sincronizado');
+for(const tab of ['Cuentas','Presupuestos','Resumen']) {
+  await page.getByRole('navigation').getByRole('button',{name:tab,exact:true}).click();
+  await page.getByRole('heading',{name:tab,exact:true,level:1}).waitFor();
+}
+for(const heading of ['Ingresos y gastos','Variación por categoría','Evolución del ahorro','Dónde está tu dinero']) await page.getByRole('heading',{name:heading}).waitFor();
+await page.getByRole('button',{name:'% de ingresos',exact:true}).click();
+await page.getByRole('button',{name:'Mes',exact:true}).click();
+await page.getByRole('navigation').getByRole('button',{name:'Presupuestos'}).click();
+await page.getByRole('button',{name:'Fijar presupuesto'}).nth(1).click();
+await dialog.getByLabel('Límite mensual en euros').fill('40');
+await dialog.getByRole('button',{name:'Guardar'}).click();
+await page.getByText('31,3 %',{exact:true}).waitFor();
+await page.waitForFunction(()=>!document.querySelector('.status'));
+assert.equal(row.payload.ledger.budgets[0].amount,4000);
+console.log('Resumen y presupuestos verificados');
+await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+await page.context().setOffline(true);
+await page.reload();
+await page.getByRole('heading',{name:'Inicio',exact:true}).waitFor().catch(async error=>{
+  console.error('Offline reload:',await page.locator('body').innerText(),errors,failures);
+  throw error;
+});
+await page.getByText('Café de prueba',{exact:true}).waitFor();
+await page.getByRole('button',{name:'Nuevo gasto rápido'}).click();
+await dialog.getByLabel('Importe en euros').fill('1');
+await dialog.getByLabel('Categoría',{exact:true}).selectOption({label:'Restaurantes'});
+await dialog.getByLabel('Concepto').fill('Compra sin conexión');
+await dialog.getByRole('button',{name:'Guardar'}).click();
+await page.getByText('Compra sin conexión',{exact:true}).waitFor();
+await page.context().setOffline(false);
+await page.locator('.status').click().catch(()=>{});
+await page.waitForFunction(()=>!document.querySelector('.status'));
+assert.equal(row.payload.ledger.entries.at(-1).concept,'Compra sin conexión');
+assert.deepEqual(errors,[]);
+console.log('OK: sesión, enlace rápido, movimiento, navegación, gráficos, presupuesto y guardado offline con sincronización.');
+}finally{await browser.close();}
