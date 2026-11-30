@@ -79,7 +79,8 @@ await page.getByRole('heading',{name:'Inicio',exact:true}).waitFor().catch(async
   throw error;
 });
 await page.getByText('Café de prueba',{exact:true}).waitFor();
-await page.getByRole('button',{name:'Nuevo gasto rápido'}).click();
+assert.equal(await page.getByRole('button',{name:'Nuevo gasto rápido'}).count(),0);
+await page.getByRole('navigation').getByRole('button',{name:'Nuevo movimiento'}).click();
 await dialog.getByLabel('Importe en euros').fill('1');
 await dialog.getByLabel('Categoría',{exact:true}).selectOption({label:'Restaurantes'});
 await dialog.getByLabel('Concepto').fill('Compra sin conexión');

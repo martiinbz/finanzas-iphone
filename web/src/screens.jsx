@@ -40,7 +40,6 @@ export function Home({ledger,today,open,balances}) {
   const note=before.expense ? (delta>0?'+':'')+number(delta/before.expense*100)+' %' : signed(delta);
   return <>
     <div className="worth"><span>PATRIMONIO TOTAL</span><strong>{euro(worth)}</strong></div>
-    <button className="primary quick" onClick={()=>open({type:'movement',quick:true})}><PlusCircle size={19}/> Nuevo gasto rápido</button>
     {!ledger.accounts.length?<Card title="Tu dinero, con claridad"><p className="muted">Crea tu primera cuenta con su saldo actual para empezar.</p><button className="primary" onClick={()=>open({type:'account'})}>Crear cuenta</button></Card>:<>
       <Card title="Evolución del patrimonio"><Segments label="Periodo del patrimonio" items={['1S','1M','6M','1A','Todo'].map(v=>[v,v])} selected={range} set={v=>{setRange(v);setHistoryKey(k=>k+1);}}/>
         <p className={trend<0?'expense':'income'}><strong>{signed(trend)}{rate&&' · '+rate}</strong></p>
