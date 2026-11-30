@@ -25,12 +25,12 @@ jobs:
           chmod +x "$bin"
           mkdir -p output
           "$bin" shortcuts/registrar-gasto.cherri --skip-sign
-          cp "shortcuts/Registrar gasto en Finanzas_unsigned.shortcut" output/Registrar-gasto-unsigned.shortcut
+          cp "shortcuts/Registrar gasto en Finanzas Web_unsigned.shortcut" output/Registrar-gasto-unsigned.shortcut
           python3 -c 'import plistlib; from pathlib import Path; p=Path("output/Registrar-gasto-unsigned.shortcut"); value=plistlib.loads(p.read_bytes()); print([a["WFWorkflowActionIdentifier"] for a in value["WFWorkflowActions"]]); assert value["WFWorkflowImportQuestions"]'
           # Hosted runners have no iCloud session. Sign only the generic, credential-free template.
           "$bin" shortcuts/registrar-gasto.cherri --hubsign --share=anyone --output="$PWD/output/Registrar-gasto-Finanzas.shortcut"
           if [ ! -s output/Registrar-gasto-Finanzas.shortcut ]; then
-            cp "shortcuts/Registrar gasto en Finanzas.shortcut" output/Registrar-gasto-Finanzas.shortcut
+            cp "shortcuts/Registrar gasto en Finanzas Web.shortcut" output/Registrar-gasto-Finanzas.shortcut
           fi
           test -s output/Registrar-gasto-Finanzas.shortcut
       - uses: actions/upload-artifact@v7

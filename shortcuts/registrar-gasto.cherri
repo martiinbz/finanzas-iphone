@@ -1,4 +1,4 @@
-#define name Registrar gasto en Finanzas
+#define name Registrar gasto en Finanzas Web
 #include 'actions/web'
 #include 'actions/calendar'
 #question financeKey "Pega la clave de Ajustes de Finanzas web" ""
@@ -9,9 +9,11 @@ const response = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", 
     "action": "options"
 }, {"Authorization": "Bearer {key}"})
 const data = getDictionary(response)
-@ready = data['options']
-if !@ready {
-    showNotification("{data['message']}", "Finanzas", false)
+const status = getValue(data, "status")
+@state = "{status}"
+if @state != "ready" {
+    const errorMessage = getValue(data, "message")
+    alert("{errorMessage}", "Finanzas")
     stop()
 }
 const rawOptions = getValue(data, "options")
@@ -19,9 +21,10 @@ const options = getDictionary(rawOptions)
 const labels = getKeys(options)
 const chosen = chooseFromList(labels, "Categoría")
 const category = getValue(options, "{chosen}")
-const concept = prompt("Concepto")
-@today = data['today']
-const selectedDay = prompt("Fecha del gasto", "Date", "{@today}")
+const concept = prompt("Concepto (opcional)", "Text", "Gasto")
+const today = getValue(data, "today")
+const requestId = getValue(data, "requestId")
+const selectedDay = prompt("Fecha del gasto", "Date", "{today}")
 const isoDay = formatDate(selectedDay, "Custom", "yyyy-MM-dd")
 const result = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "POST", {
     "action": "register",
@@ -29,7 +32,14 @@ const result = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "P
     "amount": "{amount}",
     "concept": "{concept}",
     "date": "{isoDay}",
-    "requestId": "{data['requestId']}"
+    "requestId": "{requestId}"
 }, {"Authorization": "Bearer {key}"})
 const saved = getDictionary(result)
-showNotification("{saved['message']}", "Finanzas", false)
+const confirmation = getValue(saved, "message")
+const resultStatus = getValue(saved, "status")
+@resultState = "{resultStatus}"
+if @resultState == "saved" {
+    showNotification("{confirmation}", "Finanzas", false)
+} else {
+    alert("{confirmation}", "Finanzas")
+}

@@ -14,9 +14,9 @@ export function centsFromInput(raw) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   // A stable JSON response lets Atajos display application errors as a notification.
-  const fail = message => res.status(200).json({ok:false,message});
+  const fail = message => res.status(200).json({ok:false,status:'error',message});
   if (req.method !== 'POST') return res.status(405).json({ok:false,message:'Usa POST.'});
-  const authorization = req.headers.authorization ?? '';
+  const authorization = String(req.headers.authorization ?? '').trim();
   const token = /^Bearer ([a-f0-9]{64})$/.exec(authorization)?.[1];
   if (!token) return fail('Pega la clave de Finanzas en la primera acción del atajo.');
   let body = req.body;
@@ -28,12 +28,12 @@ export default async function handler(req, res) {
   const args = {p_token:token,p_action:action};
   if (action === 'register') {
     const cents = centsFromInput(amount);
-    if (!cents || typeof concept !== 'string' || !concept.trim() || concept.trim().length > 300 ||
+    if (!cents || (concept != null && (typeof concept !== 'string' || concept.trim().length > 300)) ||
         typeof category !== 'string' || !uuid.test(category) || typeof requestId !== 'string' || !uuid.test(requestId) ||
         typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return fail('Revisa el importe, la categoría, el concepto y la fecha.');
     }
-    Object.assign(args,{p_category:category,p_amount:cents,p_concept:concept.trim(),p_day:date,p_request:requestId});
+    Object.assign(args,{p_category:category,p_amount:cents,p_concept:concept?.trim() || 'Gasto',p_day:date,p_request:requestId});
   }
   try {
     const response = await fetch(endpoint,{
@@ -56,9 +56,9 @@ export default async function handler(req, res) {
         options[label] = category.id;
       }
       if (!Object.keys(options).length) return fail('Crea al menos una categoría de gasto en Finanzas.');
-      return res.status(200).json({ok:true,options,requestId:result.requestId,today:result.today});
+      return res.status(200).json({ok:true,status:'ready',options,requestId:result.requestId,today:result.today});
     }
-    return res.status(200).json({ok:true,message:'Gasto registrado en Finanzas.'});
+    return res.status(200).json({ok:true,status:'saved',message:'Gasto registrado en Finanzas.'});
   } catch {
     return fail('No se pudo confirmar el gasto. Revisa Finanzas antes de repetirlo.');
   }
