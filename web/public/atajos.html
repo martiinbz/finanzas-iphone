@@ -4,10 +4,10 @@
 <a href="/">Volver a Finanzas</a><h1>Doble toque para registrar gastos</h1>
 <p>En Finanzas, abre Ajustes → Doble toque con Atajos, selecciona la cuenta y pulsa Generar clave. Conserva la clave en tu dispositivo.</p>
 <ol>
-<li>En el iPhone, <a href="/Registrar-gasto-Finanzas.shortcut" download>descarga Registrar gasto en Finanzas</a> y abre el archivo desde Descargas en Archivos.</li>
+<li>En el iPhone, <a href="/Registrar-gasto-Finanzas.shortcut?v=2" download>descarga Registrar gasto en Finanzas Web</a> y abre el archivo desde Descargas en Archivos. Si instalaste el atajo anterior, importa este como un atajo nuevo.</li>
 <li>Añádelo a Atajos y pega la clave cuando te la pida. Si iOS omite esa pregunta, edita la primera acción «Texto» y pega ahí la clave.</li>
 <li>Ejecútalo una vez desde Atajos y permite la conexión al dominio de Finanzas cuando iOS la solicite.</li>
-<li>Ve a <strong>Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque</strong> y elige «Registrar gasto en Finanzas».</li>
+<li>Ve a <strong>Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque</strong> y elige «Registrar gasto en Finanzas Web».</li>
 </ol>
 <details><summary>Montaje manual si iOS no abre el archivo</summary>
 <ol>
@@ -16,7 +16,7 @@
 <li>Añade <strong>Obtener contenido de URL</strong> para <code>https://finanzas-martiinbz.vercel.app/api/atajo</code>. Método POST, cuerpo JSON. En Cabeceras añade <code>Authorization</code> con el valor <code>Bearer </code> seguido de la variable Texto del primer paso. Añade el campo de texto <code>action</code> con valor <code>options</code>.</li>
 <li>Obtén el diccionario de la respuesta. Si <code>ok</code> es falso, muestra <code>message</code> en una notificación y detén el atajo.</li>
 <li>Obtén <code>options</code> del diccionario. Obtén sus claves con <strong>Obtener valor del diccionario → Todas las claves</strong>. Usa <strong>Seleccionar de la lista</strong> y después busca el valor de la clave elegida en <code>options</code>. Ese valor es el identificador de la categoría.</li>
-<li>Solicita el concepto como Texto. Solicita la fecha como Fecha con <code>today</code> de la respuesta como valor por omisión. Usa <strong>Dar formato a fecha</strong> con formato personalizado <code>yyyy-MM-dd</code>.</li>
+<li>Solicita el concepto como Texto con «Gasto» por omisión. Solicita la fecha como Fecha con «Fecha actual» por omisión. Usa <strong>Dar formato a fecha</strong> con formato personalizado <code>yyyy-MM-dd</code>.</li>
 <li>Añade otra acción <strong>Obtener contenido de URL</strong> para la misma URL, con POST, la misma cabecera <code>Authorization</code> y este cuerpo JSON:
 <table><tr><th>Campo</th><th>Valor</th></tr>
 <tr><td><code>action</code></td><td><code>register</code></td></tr><tr><td><code>amount</code></td><td>Importe solicitado en euros</td></tr>
