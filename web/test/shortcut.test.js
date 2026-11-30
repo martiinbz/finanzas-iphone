@@ -1,0 +1,68 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {centsFromInput} from '../../api/atajo.mjs';
+
+const owner='00000000-0000-4000-8000-000000000001';
+const other='00000000-0000-4000-8000-000000000002';
+const account='00000000-0000-4000-8000-000000000003';
+const category='00000000-0000-4000-8000-000000000004';
+const income='00000000-0000-4000-8000-000000000005';
+const id='00000000-0000-4000-8000-000000000006';
+
+test('parses decimal euros as exact cents',()=>{
+  assert.equal(centsFromInput('8,25'),825);
+  assert.equal(centsFromInput(0.01),1);
+  for(const invalid of ['1,234','-5','0','1e2',null,10000000001]) assert.equal(centsFromInput(invalid),null);
+});
+
+test('a revocable shortcut can only append expenses to its linked book', async()=>{
+  const db=new PGlite();
+  try {
+    await db.exec(`create role anon;create role authenticated;create schema auth;
+      create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as
+        $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      grant usage on schema auth to anon, authenticated;
+      insert into auth.users values ('${owner}'),('${other}');`);
+    for(const name of ['202610300001_private_ledgers','202611300001_web_expense_shortcuts']) {
+      await db.exec(await readFile(new URL('../../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
+    }
+    const payload={version:1,ledger:{timeZoneIdentifier:'Europe/Madrid',accounts:[{id:account.toUpperCase(),isArchived:false,openingDate:'2026-01-01T00:00:00Z'}],
+      categories:[{id:category.toUpperCase(),name:'Café',kind:'expense'},{id:income,name:'Nómina',kind:'income'}],entries:[]}};
+    await db.query('insert into finance_snapshots(user_id,payload,revision,request_id) values ($1,$2,10,$3),($4,$2,10,$3)',[owner,payload,id,other]);
+    await db.exec(`set role authenticated;set request.jwt.claim.sub='${owner}'`);
+    const invoke=async (sql,params)=>(await db.query(sql,params)).rows[0].result;
+    const key=await invoke("select finance_expense_key('create',$1) result",[account]);
+    assert.match(key.token,/^[a-f0-9]{64}$/);
+    await db.exec('set role anon;reset request.jwt.claim.sub');
+    const options=await invoke("select finance_expense_shortcut($1,'options') result",[key.token]);
+    assert.equal(options.categories.length,1);
+    assert.equal(options.categories[0].name,'Café');
+    assert.equal(Object.hasOwn(options,'accounts'),false);
+    await assert.rejects(db.query('select * from finance_snapshots'),/permission denied/);
+    await assert.rejects(db.query("select finance_expense_key('revoke')"),/permission denied/);
+    const register="select finance_expense_shortcut($1,'register',$2,$3,$4,$5,$6) result";
+    const params=[key.token,category,1250,' Café ','2026-11-30',options.requestId];
+    await assert.rejects(db.query(register,[key.token,income,...params.slice(2)]),/categoría/);
+    assert.deepEqual(await invoke(register,params),{saved:true});
+    assert.deepEqual(await invoke(register,params),{saved:true});
+    await db.exec('reset role');
+    const snapshots=(await db.query('select user_id, payload,revision from finance_snapshots order by user_id')).rows;
+    assert.deepEqual(snapshots.map(x=>Number(x.revision)),[11,10]);
+    assert.equal(snapshots[1].payload.ledger.entries.length,0);
+    assert.deepEqual(snapshots[0].payload.ledger.entries[0],{
+      id:options.requestId,kind:'expense',amount:1250,concept:'Café',note:'',
+      date:'2026-11-29T23:00:00Z',accountID:account.toUpperCase(),categoryID:category.toUpperCase()
+    });
+    await db.exec(`set role authenticated;set request.jwt.claim.sub='${other}'`);
+    await invoke("select finance_expense_key('revoke') result");
+    await db.exec('set role anon');
+    assert.equal((await invoke("select finance_expense_shortcut($1,'options') result",[key.token])).categories.length,1);
+    await db.exec(`set role authenticated;set request.jwt.claim.sub='${owner}'`);
+    await invoke("select finance_expense_key('revoke') result");
+    await db.exec('set role anon');
+    await assert.rejects(db.query("select finance_expense_shortcut($1,'options')",[key.token]),/revocada/);
+  }finally{await db.close();}
+});

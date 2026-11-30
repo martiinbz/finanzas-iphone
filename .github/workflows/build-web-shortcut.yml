@@ -1,6 +1,9 @@
 name: Build installable web shortcut
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/finanzas-web]
+    paths: ['shortcuts/**', '.github/workflows/build-web-shortcut.yml']
 permissions:
   contents: read
 jobs:

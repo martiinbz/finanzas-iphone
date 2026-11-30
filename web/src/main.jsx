@@ -5,6 +5,7 @@ import {supabase,readBook,watchBook,synchronize,editBook,dirty,resolve} from './
 import {validate,today as bookToday,balanceSeries,normalize,day,monthStart,kinds} from './core';
 import {Home,Accounts,Budgets,Summary,Card,Row,Icon,MonthPicker,same} from './screens';
 import {Editor} from './editors';
+import {ShortcutSettings} from './ShortcutSettings';
 import './style.css';
 
 const quickPath='/nuevo-gasto';
@@ -166,7 +167,6 @@ function csv(ledger) {
 }
 function SettingsBody({user,state,runSync,open,signOut,commit,notice,setNotice}) {
   const file=useRef(null);
-  const link=location.origin+quickPath;
   return <>
     <Card title="Tu cuenta"><p>{user.email}</p><p className="muted">{state.confirmedAt?'Última confirmación · '+new Date(state.confirmedAt).toLocaleString('es-ES'):'Pendiente de primer guardado'}</p>
       <div className="actions"><button onClick={()=>runSync().then(()=>setNotice('Consulta el estado de sincronización en Inicio.'))}>Sincronizar ahora</button><button className="danger" onClick={signOut}>Cerrar sesión</button></div></Card>
@@ -183,10 +183,7 @@ function SettingsBody({user,state,runSync,open,signOut,commit,notice,setNotice})
         if(confirm('¿Reemplazar el libro de tu cuenta por esta copia?')){await commit(target=>{target.ledger=book.ledger;});setNotice('Copia restaurada.');}
       }catch(error){setNotice(error.message);}
     }}/></Card>
-    <Card title="Registro rápido con Atajos"><p>Crea un atajo con «Abrir URL» y usa este enlace. Asígnalo en Ajustes → Accesibilidad → Tocar → Tocar atrás → Doble toque.</p>
-      <input readOnly aria-label="Enlace de gasto rápido" value={link} onFocus={e=>e.target.select()}/>
-      <button onClick={async()=>{try{await navigator.clipboard.writeText(link);setNotice('Enlace copiado.');}catch{setNotice('Selecciona y copia el enlace.');}}}>Copiar enlace</button>
-    </Card>
+    <ShortcutSettings accounts={state.book.ledger.accounts}/>
     <Card title="Instalar en el iPhone"><p>Abre Finanzas en Safari y elige Compartir → Añadir a pantalla de inicio → Abrir como app web.</p></Card>
     {notice&&<p role="status">{notice}</p>}
   </>;
