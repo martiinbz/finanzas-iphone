@@ -1,6 +1,6 @@
 import React from 'react';
 import {Card} from './screens';
-import {euro,number} from './core';
+import { euro, number } from './privacy';
 import {incomeUse} from './insights.js';
 
 const colors=['var(--red)','var(--purple)','#e2bd78','#82b3c6'];

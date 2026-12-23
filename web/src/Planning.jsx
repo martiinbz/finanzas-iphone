@@ -1,7 +1,8 @@
 import React,{useState} from 'react';
 import {Target,PlusCircle} from 'lucide-react';
 import {Budgets,Card,Segments} from './screens';
-import {activity,euro,monthStart,number} from './core';
+import {activity,monthStart} from './core';
+import { euro, number } from './privacy';
 import {goalProgress} from './insights';
 import {monthlySavingsGoal} from './monthlySavings';
 

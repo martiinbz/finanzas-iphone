@@ -1,5 +1,6 @@
+import { isPrivate } from './privacy';
 import React,{useId,useState} from 'react';
-import {euro,number} from './core';
+import { euro, number } from './privacy';
 
 const colors={income:'var(--green)',expense:'var(--red)',worth:'var(--green)',savings:'var(--green)'};
 export function Chart({rows,series,line=false,label,format=euro,selected,onSelect,variant='default'}) {
@@ -39,7 +40,7 @@ export function Chart({rows,series,line=false,label,format=euro,selected,onSelec
       <title id={uid}>{label}</title>
       {!monthly&&ticks.map(v=><g key={v}>
         <line x1={start} y1={y(v)} x2={right} y2={y(v)} className="gridline"/>
-        {!hero&&<text x={start-8} y={y(v)+3} textAnchor="end">{format===euro?number(v/100):number(v)+'%'}</text>}
+        {!isPrivate()&&!hero&&<text x={start-8} y={y(v)+3} textAnchor="end">{format===euro?number(v/100):number(v)+'%'}</text>}
       </g>)}
       {line?<>
         {hero&&rows.length>1&&<polygon points={rows.map((row,i)=>coord(row,i,series[0])).join(' ')+' '+right+','+(top+height)+' '+start+','+(top+height)} fill="var(--worth-fill)"/>}

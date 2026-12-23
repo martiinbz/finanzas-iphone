@@ -190,3 +190,8 @@ dialog[data-closing=true]::backdrop{animation:veil-out 220ms ease both}
   .card{padding:14px}
   .summary-filters{gap:5px}
 }
+.privacy-actions{display:flex;align-items:center;margin-left:auto}
+.privacy-actions .icon{min-height:44px}
+.privacy-actions .icon:first-child{color:var(--ink)}
+.iv .iv-gain:disabled{opacity:1;cursor:default}
+@media(max-width:390px){header:has(>button) h1{font-size:clamp(1.35rem,6.8vw,1.7rem)}header:has(>button){gap:4px}}

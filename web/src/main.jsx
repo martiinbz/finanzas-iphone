@@ -1,8 +1,10 @@
-import React,{useState,useEffect,useRef,useMemo} from 'react';
+import { isPrivate, togglePrivacy, subscribePrivacy } from './privacy';
+import React,{useState,useEffect,useRef,useMemo,useSyncExternalStore} from 'react';
 import {createRoot} from 'react-dom/client';
-import {House,TrendingUp,ChartNoAxesColumn,ChartPie,Plus,Settings,Leaf,X,Search} from 'lucide-react';
+import {House,TrendingUp,ChartNoAxesColumn,ChartPie,Plus,Settings,Eye,EyeOff,Leaf,X,Search} from 'lucide-react';
 import {supabase,readBook,watchBook,synchronize,editBook,dirty,resolve} from './sync';
-import {validate,today as bookToday,balanceSeries,normalize,day,dateLabel,monthStart,monthLabel,kinds,months,activity,euro} from './core';
+import {validate,today as bookToday,balanceSeries,normalize,day,dateLabel,monthStart,monthLabel,kinds,months,activity} from './core';
+import { euro } from './privacy';
 import {Home,Accounts,Summary,Card,Row,Icon,MonthPicker,same,find} from './screens';
 import {Chart} from './charts';
 import {inRange,matchesMovement} from './dashboard';
@@ -64,6 +66,7 @@ function App() {
 }
 const tabs=[['Inicio',House],['Inversiones',TrendingUp],['Plan',ChartNoAxesColumn],['Resumen',ChartPie]];
 function LedgerApp({user}) {
+  const hidden=useSyncExternalStore(subscribePrivacy,isPrivate);
   const owner=normalize(user.id);
   const requestedMonth=new URLSearchParams(location.search).get('resumen');
   const reportMonth=/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth??'')?requestedMonth:null;
@@ -150,7 +153,11 @@ function LedgerApp({user}) {
   const titles={movement:panel?.quick?'Nuevo gasto rápido':panel?.item?'Editar movimiento':'Nuevo movimiento',account:panel?.item?'Editar cuenta':'Nueva cuenta',accountDetail:panel?.item?.name,category:panel?.item?'Editar categoría':'Nueva categoría',budget:'Presupuesto mensual',goal:panel?.item?'Editar meta':'Nueva meta',monthlyGoal:'Meta de ahorro mensual',csv:'Importar movimientos CSV',settings:'Ajustes',categories:'Categorías',list:panel?.title??'Movimientos'};
   return <div className="shell">
     <main className="screen" key={tab}>
-      <header>{tab==='Cuentas'&&<button onClick={()=>setTab('Inicio')}>‹ Inicio</button>}<h1>{tab}</h1><button className="icon" aria-label="Ajustes" onClick={()=>{setNotice('');open({type:'settings'});}}><Settings/></button></header>
+      <header>{tab==='Cuentas'&&<button onClick={()=>setTab('Inicio')}>‹ Inicio</button>}<h1>{tab}</h1><div className="privacy-actions">
+        <button type="button" className="icon" aria-label={hidden?'Mostrar saldos':'Ocultar saldos'} onClick={togglePrivacy}>
+          {hidden?<EyeOff size={19}/>:<Eye size={19}/>}
+        </button>
+        <button className="icon" aria-label="Ajustes" onClick={()=>{setNotice('');open({type:'settings'});}}><Settings/></button></div></header>
       {status!=='Sincronizado'&&status!=='Libro preparado'&&<button className="status" onClick={runSync}>{status}</button>}
       <Screen {...props}/>
     </main>
@@ -159,7 +166,9 @@ function LedgerApp({user}) {
       {tabs.slice(2).map(([label,Graphic])=><Tab key={label} {...{label,Graphic,tab,setTab}}/>)}</nav>
     {saved&&<div className="saved-toast" role="status">{saved}</div>}
     {panel&&<Sheet title={titles[panel.type]} {...{close,closing}} movement={panel.type==='movement'}>
-      {panel.type==='settings'?<SettingsBody {...{user,state,runSync,open,signOut,commit,notice,setNotice}}/>:
+      {hidden && (['csv','budget','monthlyGoal'].includes(panel.type) || (panel.item && ['movement','account','goal'].includes(panel.type)))?
+       <button className="primary" onClick={togglePrivacy}>Mostrar saldos para continuar</button>:
+       panel.type==='settings'?<SettingsBody {...{user,state,runSync,open,signOut,commit,notice,setNotice}}/>:
        panel.type==='categories'?<><button className="primary" onClick={()=>open({type:'category',returnTo:panel})}>Nueva categoría</button>
          {['expense','income'].map(kind=><Card key={kind} title={kind==='expense'?'Gastos':'Ingresos'}>{ledger.categories.filter(c=>c.kind===kind).map(c=><button className="row" key={c.id} onClick={()=>open({type:'category',item:c,returnTo:panel})}><Icon icon={c.icon}/>{c.name}</button>)}</Card>)}</>:
        panel.type==='list'?<MovementList key={panel.category??'all'} {...{panel,ledger,today,open}}/>:

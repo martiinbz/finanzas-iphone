@@ -1,5 +1,6 @@
 import React,{useRef,useState} from 'react';
-import {euro,day,instant,normalize} from './core';
+import {day,instant,normalize} from './core';
+import { euro } from './privacy';
 import {parseCSV,heading,existingCounts,importKey} from './csvImport';
 
 export function CSVReview({ledger,commit,close}) {

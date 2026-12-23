@@ -1,7 +1,8 @@
+import { isPrivate, hiddenMoney } from './privacy';
 import React, { useEffect, useState } from 'react';
 import { dailyUpdates, madridDay, mergeDaily } from './daily';
 import { lookup } from './market';
-import { euro } from './core';
+import { euro } from './privacy';
 
 export function useDaily(p, quotes, commit, active, blocked) {
   const day = madridDay();
@@ -22,7 +23,7 @@ export function useDaily(p, quotes, commit, active, blocked) {
     return () => clearTimeout(id);
   }, [p, quotes, active, day, blocked]);
 }
-export const unitPrice = (n) =>
+export const unitPrice = (n) => isPrivate() ? hiddenMoney :
   (n / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 6 });
 const label = (d) => d.split('-').reverse().join('/');
 export function Daily({ daily = [] }) {
@@ -61,7 +62,7 @@ export function Daily({ daily = [] }) {
             {euro(a.value)}
           </div>
           <small>
-            {a.price
+            {isPrivate() ? null : a.price
               ? a.units.toLocaleString('es-ES', { maximumFractionDigits: 12 }) +
                 ' × ' +
                 unitPrice(a.price) +

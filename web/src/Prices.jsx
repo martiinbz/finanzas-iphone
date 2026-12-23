@@ -1,9 +1,10 @@
+import { isPrivate, mask } from './privacy';
 import { unitPrice } from './Daily';
 import { supabase } from './sync';
 import React, { useEffect, useState } from 'react';
-import { lookup, series, performance } from './market';
+import { lookup, positionSeries, performance } from './market';
 import { Graph, Gain } from './Investments';
-import { euro } from './core';
+import { euro } from './privacy';
 import { Copy, X } from 'lucide-react';
 export function usePrices(assets) {
   const [quotes, set] = useState({});
@@ -98,8 +99,8 @@ export function Period({ period, change }) {
     </div>
   );
 }
-export function MarketResult({ asset, quote, period, edit }) {
-  const result = performance(asset, quote?.rows ?? [], period);
+export function MarketResult({ asset, quote, period, start, edit }) {
+  const result = performance(asset, quote?.rows ?? [], period, undefined, start);
   if (!result)
     return (
       <button className="iv-cost" onClick={edit}>
@@ -119,10 +120,10 @@ export function MarketResult({ asset, quote, period, edit }) {
     </div>
   );
 }
-export function QuoteDetail({ asset, quote, initial, close, edit }) {
+export function QuoteDetail({ asset, quote, initial, start, close, edit }) {
   const [period, change] = useState(initial),
     [copied, mark] = useState('');
-  const rows = series(quote?.rows ?? [], period);
+  const rows = positionSeries(quote?.rows ?? [], period, start);
   const last = rows.at(-1),
     code = asset.code || lookup(asset);
   return (
@@ -181,7 +182,7 @@ export function QuoteDetail({ asset, quote, initial, close, edit }) {
       {asset.units > 0 && (
         <div className="iv-flex">
           <small>Unidades</small>
-          {asset.units}
+          {isPrivate() ? mask : asset.units}
         </div>
       )}
       {asset.cost != null && (

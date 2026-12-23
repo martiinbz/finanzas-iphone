@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {Icon,Segments,Row,same,find} from './screens';
-import {icons,kinds,types,euro,money,day,instant,normalize,upsert,dateLabel} from './core';
+import {icons,kinds,types,money,day,instant,normalize,upsert,dateLabel} from './core';
+import { euro } from './privacy';
 
 const uuid=()=>crypto.randomUUID();
 const inputMoney=cents=>cents==null?'':String(cents/100);

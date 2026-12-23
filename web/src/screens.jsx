@@ -3,7 +3,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,ChevronRight as Next,Plus,PlusCircle,Pencil,ArrowDownLeft,ArrowUpRight,ArrowLeftRight,ChartNoAxesCombined, Tag, ShoppingCart, Car, Bus, Bike, House, Heart, Cross, Book, GraduationCap, Gift, Banknote, Briefcase, Laptop, Gamepad, Plane, Luggage, Shirt, PawPrint, Leaf, Utensils, Coffee, CreditCard} from 'lucide-react';
 import {Chart} from './charts';
 import {IncomeUse} from './Insights.jsx';
-import {euro, number, signed, day, monthStart, monthLabel, dateLabel, activity, comparison, months, normalize, history, kinds, types, icons} from './core';
+import {day,monthStart,monthLabel,dateLabel,activity,comparison,months,normalize,history,kinds,types,icons} from './core';
+import { euro, number, signed } from './privacy';
 import {periodBounds,periodSeries,spendingCount,stepPeriod} from './dashboard';
 
 const iconViews=[Tag,ShoppingCart,Car,Bus,Bike,House,Heart,Cross,Book,GraduationCap,Gift,Banknote,Briefcase,Laptop,Gamepad,Plane,Luggage,Shirt,PawPrint,Leaf,Utensils,Coffee,ChartNoAxesCombined,CreditCard];

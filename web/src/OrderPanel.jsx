@@ -1,6 +1,7 @@
+import { isPrivate } from './privacy';
 import React, { useState } from 'react';
 import { lookup } from './market';
-import { euro } from './core';
+import { euro } from './privacy';
 import { unitPrice, whole } from './portfolio';
 
 export function Reserve({ asset: a, amount, month, quotes, change, edit }) {
@@ -18,7 +19,7 @@ export function Reserve({ asset: a, amount, month, quotes, change, edit }) {
       </div>
       <small>Reserva sin invertir</small>
       <strong>{euro(available)}</strong>
-      {price ? (
+      {isPrivate() ? null : price ? (
         <>
           <progress max={price} value={units ? price : available} />
           <b>

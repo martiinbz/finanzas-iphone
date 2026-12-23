@@ -1,3 +1,4 @@
+import { isPrivate, togglePrivacy, mask } from './privacy';
 import { proposedOrder, startBatch, transferPurchase } from './orders';
 import { Daily } from './Daily';
 import { combinedHistory } from './daily';
@@ -6,13 +7,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Reserve, OrderFields, PlanFields, ValuationFields } from './OrderPanel';
 import { whole, settle, periodResult, accrue } from './portfolio';
 import { X, Plus, Bitcoin, Globe2, Mountain, Coins, ChartColumn, Layers, Settings2 } from 'lucide-react';
-import { euro } from './core';
+import { euro } from './privacy';
 import { amount, balance, check, distribute, empty, sum, windowRows } from './investments';
 import { readOriginal } from './importInvestments';
 import { clientId, prepareGoogle, authorize, synchronizeSheet } from './investmentSheets';
 import './investments.css';
 import { Period, QuoteDetail, MarketResult } from './Prices';
-import { lookup, revalue, estimateSeries, series } from './market';
+import { lookup, revalue, estimateSeries, series, positionStart } from './market';
 const colors = ['#8bcaff', '#c8b5ff', '#6ee0bf', '#f5d16e', '#ff9e50', '#fa9db5'];
 const pct = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' %';
 const dateText = (d) => d.split('-').reverse().join('/');
@@ -20,15 +21,18 @@ export function Gain({ value, cost, percent = false, label }) {
   const [relative, toggle] = useState(percent);
   if (cost == null) return <small>Falta coste</small>;
   const diff = value - cost;
+  const hidden = isPrivate();
+  const result = (relative || hidden) && cost ? pct((Math.abs(diff) * 100) / cost) : euro(Math.abs(diff));
   return (
     <button
       className="iv-gain"
-      aria-label={'Cambiar resultado de ' + label + ' entre euros y porcentaje'}
+      disabled={hidden}
+      aria-label={hidden ? 'Rentabilidad de ' + label + ' ' + (diff < 0 ? 'menos ' : '') + result : 'Cambiar resultado de ' + label + ' entre euros y porcentaje'}
       style={{ color: diff < 0 ? 'var(--red)' : diff > 0 ? 'var(--green)' : 'var(--muted)' }}
       onClick={() => toggle(!relative)}
     >
       {diff < 0 ? '▼ ' : diff > 0 ? '▲ ' : ''}
-      {relative && cost ? pct((Math.abs(diff) * 100) / cost) : euro(Math.abs(diff))}
+      {result}
     </button>
   );
 }
@@ -229,15 +233,21 @@ export function Investments({ ledger, commit, today, quotes }) {
   const p = revalue(raw, quotes),
     assets = p.assets,
     rows = combinedHistory(raw),
+    first = rows.find(row => row.paid > 0 || row.value > 0)?.date,
     last = rows.at(-1),
     total = balance(p),
     plan = distribute(p);
+  const startFor = asset => positionStart(asset, raw.purchases, first);
   const [second, page] = useState(new URLSearchParams(location.search).has('aportaciones')),
     [period, range] = useState('Máx'),
     [edit, setEdit] = useState(null),
     [error, fail] = useState('');
   const dialog = useRef();
   const open = (kind, i) => {
+    if (isPrivate() && kind !== 'detail') {
+      if (!window.confirm('¿Mostrar los saldos para editar?')) return;
+      togglePrivacy();
+    }
     fail('');
     setEdit({ kind, i, base: JSON.stringify(raw) });
     if (!dialog.current.open) dialog.current.showModal();
@@ -372,7 +382,7 @@ export function Investments({ ledger, commit, today, quotes }) {
         ]
       : rows;
   // A week-old manual snapshot must not be used as yesterday's close.
-  const recorded = period === '1D' ? windowRows(plotted, period) : series(plotted, period);
+  const recorded = period === 'Máx' ? plotted.filter(row => first && row.date >= first) : period === '1D' ? windowRows(plotted, period) : series(plotted, period);
   const simulated =
     (recorded.length < 2 || (period === '1D' && live && recorded.at(-1)?.date !== today.toString())) &&
     period !== 'Máx'
@@ -488,7 +498,7 @@ export function Investments({ ledger, commit, today, quotes }) {
             <div>
               <div className="iv-flex">
                 <h2>Inversiones</h2>
-                <small>{period === 'Máx' ? 'Desde la compra' : 'Mercado · ' + period}</small>
+                <small>{period === 'Máx' ? 'Desde el inicio' : 'Mercado · ' + period}</small>
               </div>
               {assets.map((a, i) => (
                 <div className="iv-row" key={a.id}>
@@ -502,6 +512,7 @@ export function Investments({ ledger, commit, today, quotes }) {
                   <MarketResult
                     asset={a}
                     quote={quotes[lookup(a)]}
+                    start={startFor(a)}
                     period={period}
                     edit={() => open('asset', i)}
                   />
@@ -568,8 +579,8 @@ export function Investments({ ledger, commit, today, quotes }) {
               {assets.map((a, i) => (
                 <button className="iv-grid" key={a.id} onClick={() => open('asset', i)}>
                   <span style={{ borderColor: colors[i % colors.length] }}>{a.name}</span>
-                  <span>{total ? pct((a.value * 100) / total) : '—'}</span>
-                  <span>{pct(a.target / 100)}</span>
+                  <span>{isPrivate() ? mask : total ? pct((a.value * 100) / total) : '—'}</span>
+                  <span>{isPrivate() ? mask : pct(a.target / 100)}</span>
                   <b>{plan ? euro(plan[i]) : '—'}</b>
                 </button>
               ))}
@@ -601,7 +612,7 @@ export function Investments({ ledger, commit, today, quotes }) {
                 </>
               )}
             </section>
-            {!!raw.purchases?.length && (
+            {!isPrivate() && !!raw.purchases?.length && (
               <details className="card">
                 <summary>Compras confirmadas ({raw.purchases.length})</summary>
                 {[...raw.purchases].reverse().map((entry, i) => (
@@ -639,7 +650,7 @@ export function Investments({ ledger, commit, today, quotes }) {
             )}
           </>
         ))}
-      {!!assets.length && <Positions portfolio={raw} save={save} />}
+      {!isPrivate() && !!assets.length && <Positions portfolio={raw} save={save} />}
       {!!assets.length && <SheetLink p={raw} save={save} />}
       <dialog
         ref={dialog}
@@ -656,6 +667,7 @@ export function Investments({ ledger, commit, today, quotes }) {
           <QuoteDetail
             asset={a}
             quote={quotes[lookup(a)]}
+            start={startFor(a)}
             initial={period}
             close={() => dialog.current.close()}
             edit={() => open('asset', edit.i)}

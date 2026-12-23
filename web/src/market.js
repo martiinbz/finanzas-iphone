@@ -27,9 +27,21 @@ export function series(rows, period, end = rows.at(-1)?.date) {
   if (start.since(Temporal.PlainDate.from(points[i].date)).days > 7) return points.slice(i + 1);
   return points.slice(i);
 }
-export function performance(asset, rows, period, end) {
+// Imported positions can predate the first order logged in the app.
+export function positionStart(asset, purchases = [], portfolioStart) {
+  const orders = purchases.filter(p => p.assetID === asset.id);
+  const bought = orders.reduce((n, p) => n + p.quantity, 0);
+  if (orders.length && Math.abs(bought - asset.units) < 1e-10)
+    return orders.map(p => p.date).sort()[0];
+  return portfolioStart;
+}
+export function positionSeries(rows, period, start, end) {
+  if (period !== 'Máx') return series(rows, period, end);
+  return start ? series(rows, period, end).filter(r => r.date >= start) : [];
+}
+export function performance(asset, rows, period, end, start) {
   if (period === 'Máx' && asset.cost != null) return { value: asset.value, cost: asset.cost };
-  const points = series(rows, period, end);
+  const points = positionSeries(rows, period, start, end);
   if (points.length < 2) return null;
   const first = points[0].value,
     last = points.at(-1).value;

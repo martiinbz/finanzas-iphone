@@ -78,3 +78,16 @@ test('bulk update preserves existing records and disallows ambiguous mappings', 
   assert.throws(() => updatePositions(p, 'TEST;1;Otro'));
   assert.throws(() => updatePositions(p, 'TEST;1;BTC'));
 });
+
+import { positionSeries, positionStart } from '../src/market.js';
+test('Máx excludes pre-investment prices in both the position and the detail', () => {
+  const asset = { id: 'a', units: 2, cost: null, value: 3000 };
+  const purchases = [{ assetID: 'a', date: rows[4].date, quantity: 1 }];
+  const start = positionStart(asset, purchases, rows[2].date);
+  assert.equal(start, rows[2].date);
+  assert.deepEqual(positionSeries(rows, 'Máx', start), rows.slice(2));
+  assert.deepEqual(performance(asset, rows, 'Máx', undefined, start), {value:3000,cost:2400});
+  assert.equal(performance(asset, rows, 'Máx'), null);
+  assert.equal(positionStart({...asset, units:1}, purchases, start), rows[4].date);
+  assert.deepEqual(positionSeries(rows,'1D',start),rows.slice(-2));
+});
