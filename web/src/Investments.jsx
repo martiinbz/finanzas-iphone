@@ -1,3 +1,5 @@
+import { Daily, PriceStamp } from './Daily';
+import { combinedHistory } from './daily';
 import { Positions } from './Positions.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Reserve, OrderFields, PlanFields, ValuationFields } from './OrderPanel';
@@ -225,7 +227,7 @@ export function Investments({ ledger, commit, today, quotes }) {
 
   const p = revalue(raw, quotes),
     assets = p.assets,
-    rows = raw.history,
+    rows = combinedHistory(raw),
     last = rows.at(-1),
     total = balance(p),
     plan = distribute(p);
@@ -318,7 +320,7 @@ export function Investments({ ledger, commit, today, quotes }) {
         const date = get('date');
         if (last && date < last.date) throw Error('La fecha debe ser igual o posterior al último registro.');
         next.assets.forEach((a, i) => (a.value = n('v' + i)));
-        if (last?.date === date) next.history.pop();
+        if (next.history.at(-1)?.date === date) next.history.pop();
         next.history.push({ date, value: balance(next), paid: n('paid') });
       } else {
         const a = {
@@ -487,6 +489,7 @@ export function Investments({ ledger, commit, today, quotes }) {
                     <span>
                       {a.name}
                       <small>{euro(a.value)}</small>
+                      <PriceStamp asset={a} quote={quotes[lookup(a)]} />
                     </span>
                   </button>{' '}
                   <MarketResult
@@ -510,6 +513,7 @@ export function Investments({ ledger, commit, today, quotes }) {
                 <span>● Cartera</span> <span>● Aportaciones</span>
               </div>
               <Graph rows={rows} both />
+              <Daily daily={raw.daily} />
             </div>
           </>
         ) : (

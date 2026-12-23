@@ -50,3 +50,11 @@ En los periodos acotados se compara el precio de cierre con el último cierre di
 En Aportaciones se puede anotar una orden pendiente por activo. Al liquidarse, confirma la fecha, unidades y total cobrado (incluidas las comisiones). La fecha no puede preceder a la última valoración. Se registra como capital nuevo. No dupliques el ingreso en las aportaciones manuales. Las órdenes y compras se conservan en el libro privado de la app. Sheets refleja los cambios de unidades, importes, reservas e histórico. No se crean órdenes bursátiles ni cargos bancarios.
 
 La cifra grande siempre muestra el valor actual. Máx compara el saldo con las aportaciones acumuladas. Con valoraciones registradas, el rendimiento del intervalo descuenta flujos netos y pondera el capital por tiempo con Dietz modificado. Si faltan valoraciones y hay cotizaciones y unidades, la simulación compara las mismas posiciones en ambos extremos.
+
+## Valoraciones diarias
+
+La función de Vercel /api/cierre-diario se ejecuta a las 21:00 UTC (22:00 en invierno y 23:00 en verano en Madrid, con el margen de ejecución del plan de Vercel). Requiere aplicar supabase/migrations/202612230001_daily_portfolio.sql tras la migración de avisos y usar el CRON_SECRET ya registrado del resumen mensual. No requiere una clave de administración de Supabase. Tras el primer cierre verifica en Inversiones → Evolución histórica → Valoraciones diarias que indique «Cierre programado».
+
+La app también anota la primera observación diaria al abrirla y recibir precios. El cierre programado tiene prioridad. Las filas reconstruidas usan las unidades del último registro si coinciden con las actuales y los últimos precios disponibles hasta cada fecha. Son estimaciones, pues puede haber habido operaciones intermedias no registradas. El primer registro no reconstruye operaciones previas. Ningún cierre automático reemplaza una valoración manual en la curva o en Sheets. La pestaña Historial recibe una fila por fecha al sincronizar con Google. El detalle por activo se conserva solo en el libro privado. Los precios sin cotización se indican como valores manuales.
+
+En la ficha y en cada fila, compara con el bróker el ISIN, la divisa, la fecha de valoración y el precio unitario. Una cotización diaria puede ser anterior a la fecha de captura.

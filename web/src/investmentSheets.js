@@ -1,3 +1,4 @@
+import { combinedHistory } from './daily.js';
 import { amount, check } from './investments.js';
 const tabs = ['Activos', 'Historial', 'Plan'];
 const headers = [
@@ -33,7 +34,7 @@ export function tables(p) {
         a.id,
       ]),
     ],
-    [headers[1], ...p.history.map((r) => [r.date, r.paid / 100, r.value / 100])],
+    [headers[1], ...combinedHistory(p).map((r) => [r.date, r.paid / 100, r.value / 100])],
     [headers[2], [p.budget / 100]],
   ];
 }
@@ -117,7 +118,8 @@ export async function synchronizeSheet(p, token) {
     return res.json();
   }
   const local = tables(p),
-    hash = await fingerprint(local);
+    hash = await fingerprint(local),
+    baseHash = await fingerprint(tables({ ...p, daily: [] }));
   let id = p.sheet?.id;
   if (!id) {
     const created = await api('', {
@@ -150,11 +152,18 @@ export async function synchronizeSheet(p, token) {
     const remote = await read(),
       remoteHash = await fingerprint(remote);
     if (remoteHash !== p.sheet.hash) {
-      if (hash !== p.sheet.hash && hash !== remoteHash)
+      if (hash !== p.sheet.hash && hash !== remoteHash && baseHash !== (p.sheet.baseHash ?? p.sheet.hash))
         throw Error(
           'Ambas copias cambiaron. Revisa las diferencias antes de sincronizar. No se ha sobrescrito nada.',
         );
       const next = parseTables(remote);
+      // Preserve source metadata. A changed row in Sheets is an explicit manual correction.
+      const generated = new Map((p.daily ?? []).map((r) => [r.date, r]));
+      const manual = new Set(p.history.map((r) => r.date));
+      next.history = next.history.filter((r) => {
+        const old = generated.get(r.date);
+        return !old || manual.has(r.date) || old.value !== r.value || old.paid !== r.paid;
+      });
       // A sheet edit must not erase app-only order state or reserve scheduling.
       for (const a of next.assets) {
         const previous = p.assets.find((old) => old.id === a.id);
@@ -167,7 +176,7 @@ export async function synchronizeSheet(p, token) {
         )
       )
         throw Error('Resuelve primero la orden pendiente en la app antes de cambiar sus unidades en Sheets.');
-      return { ...p, ...next, sheet: { id, hash: remoteHash } };
+      return { ...p, ...next, sheet: { id, hash: remoteHash, baseHash: await fingerprint(tables(next)) } };
     }
     if (hash === remoteHash) return p;
   }
@@ -202,5 +211,5 @@ export async function synchronizeSheet(p, token) {
     });
   });
   await api('/' + id + ':batchUpdate', { requests });
-  return { ...p, sheet: { id, hash } };
+  return { ...p, sheet: { id, hash, baseHash } };
 }

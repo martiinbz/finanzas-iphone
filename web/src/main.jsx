@@ -12,6 +12,7 @@ import {Plan} from './Planning';
 import {CSVReview} from './CSVReview';
 import {NotificationSettings,disableMonthlyPush} from './NotificationSettings';
 import './style.css';
+import {useDaily} from './Daily';
 import {usePrices} from './Prices';
 import {portfolioBalances} from './portfolio';
 import {Investments} from './Investments';
@@ -133,6 +134,7 @@ function LedgerApp({user}) {
   const ledger=state?.book.ledger;
   const today=useMemo(()=>ledger?bookToday(ledger):null,[ledger,active]);
   const quotes=usePrices(ledger?.investments?.assets??[]);
+  useDaily(ledger?.investments,quotes,commit,active,!!state?.conflict);
   const base=useMemo(()=>ledger?balanceSeries(ledger,[today])[0]:null,[ledger,today]);
   const {balances,linkedID}=portfolioBalances(ledger,base,quotes);
   if(!ledger)return <main className="auth"><h1>Finanzas</h1><p role="status">{status}</p><button onClick={runSync}>Reintentar</button><button onClick={signOut}>Cerrar sesión</button></main>;

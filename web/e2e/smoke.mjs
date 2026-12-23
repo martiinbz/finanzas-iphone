@@ -101,6 +101,8 @@ if(process.env.INVESTMENT_FILE){
  await dialog.getByText('Cancelar').click()
  await page.getByText('Registrar valoración',{exact:true}).click()
  await dialog.getByText('Guardar valoración').click()
+ await page.getByText('Valoraciones diarias',{exact:false}).first().waitFor()
+ await page.getByText('03/02/2026 · 25,00 €/ud.',{exact:false}).first().waitFor()
  await page.locator('.iv-total .iv-gain').click()
  assert.match(await page.locator('.iv-total .iv-gain').innerText(),/25 %/)
  await page.getByText('Aportaciones',{exact:true}).first().click()

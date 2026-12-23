@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "crons": [{"path":"/api/resumen-mensual","schedule":"0 8 * * *"}],
+  "crons": [{"path":"/api/cierre-diario","schedule":"0 21 * * *"},{"path":"/api/resumen-mensual","schedule":"0 8 * * *"}],
   "rewrites": [
     {
       "source": "/nuevo-gasto",
