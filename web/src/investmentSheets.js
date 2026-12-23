@@ -1,0 +1,180 @@
+import { amount, check } from './investments.js';
+const tabs = ['Activos', 'Historial', 'Plan'];
+const headers = [
+  [
+    'Activo',
+    'Objetivo (0-100)',
+    'Valor EUR',
+    'Coste EUR',
+    'ISIN o símbolo',
+    'Reserva EUR',
+    'Unidad EUR',
+    'ID',
+  ],
+  ['Fecha AAAA-MM-DD', 'Aportado EUR', 'Valor EUR'],
+  ['Presupuesto EUR'],
+];
+export function tables(p) {
+  return [
+    [
+      headers[0],
+      ...p.assets.map((a) => [
+        a.name,
+        a.target / 100,
+        a.value / 100,
+        a.cost == null ? '' : a.cost / 100,
+        a.code,
+        a.reserve / 100,
+        (a.unitPrice ?? 0) / 100,
+        a.id,
+      ]),
+    ],
+    [headers[1], ...p.history.map((r) => [r.date, r.paid / 100, r.value / 100])],
+    [headers[2], [p.budget / 100]],
+  ];
+}
+export function parseTables(data) {
+  const rows = data.map(([head, ...rest], i) => {
+    if (JSON.stringify(head) !== JSON.stringify(headers[i]))
+      throw Error('No cambies los encabezados de la hoja.');
+    return rest.filter((r) => r.some((v) => v !== '' && v != null));
+  });
+  const assets = rows[0].map(([name, target, value, cost, code, reserve, unitPrice, id]) => ({
+    name: String(name || '').trim(),
+    target: amount(target),
+    value: amount(value),
+    cost: cost == null || cost === '' ? null : amount(cost),
+    code: String(code || ''),
+    reserve: amount(reserve || 0),
+    unitPrice: amount(unitPrice || 0),
+    id: String(id || crypto.randomUUID()),
+  }));
+  const history = rows[1]
+    .map(([date, paid, value]) => ({
+      date: typeof date === 'number' ? new Date((date - 25569) * 86400000).toISOString().slice(0, 10) : date,
+      paid: amount(paid),
+      value: amount(value),
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return check({ assets, history, budget: amount(rows[2][0]?.[0]) });
+}
+export const clientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID;
+let loading;
+export function authorize() {
+  if (!loading)
+    loading = new Promise((resolve, reject) => {
+      const el = document.createElement('script');
+      el.src = 'https://accounts.google.com/gsi/client';
+      el.onload = resolve;
+      el.onerror = () => {
+        loading = null;
+        reject(Error('Google no está disponible.'));
+      };
+      document.head.append(el);
+    });
+  return loading.then(
+    () =>
+      new Promise((resolve, reject) => {
+        const fail = () => reject(Error('No se pudo autorizar Google Sheets.'));
+        window.google.accounts.oauth2
+          .initTokenClient({
+            client_id: clientId,
+            scope: 'https://www.googleapis.com/auth/drive.file',
+            error_callback: fail,
+            callback: (r) => (r.access_token ? resolve(r.access_token) : fail()),
+          })
+          .requestAccessToken();
+      }),
+  );
+}
+export async function fingerprint(data) {
+  return Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data)))),
+  ).join('.');
+}
+export async function synchronizeSheet(p, token) {
+  async function api(path, body) {
+    const res = await fetch('https://sheets.googleapis.com/v4/spreadsheets' + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    if (!res.ok) throw Error('Google Sheets (' + res.status + '). Revisa el acceso y vuelve a conectar.');
+    return res.json();
+  }
+  const local = tables(p),
+    hash = await fingerprint(local);
+  let id = p.sheet?.id;
+  if (!id) {
+    const created = await api('', {
+      properties: { title: 'Finanzas · Inversiones', locale: 'es_ES' },
+      sheets: tabs.map((title, i) => ({
+        properties: {
+          sheetId: i,
+          title,
+          gridProperties: {
+            frozenRowCount: 1,
+            rowCount: Math.max(1000, local[i].length + 100),
+            columnCount: 12,
+          },
+        },
+      })),
+    });
+    id = created.spreadsheetId;
+  } else {
+    if (!/^[\w-]+$/.test(id)) throw Error('ID de hoja inválido.');
+    const ranges = ['Activos!A:H', 'Historial!A:C', 'Plan!A:A'];
+    const read = async () =>
+      (
+        await api(
+          '/' +
+            id +
+            '/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&' +
+            ranges.map((r) => 'ranges=' + encodeURIComponent(r)).join('&'),
+        )
+      ).valueRanges.map((r) => r.values || []);
+    const remote = await read(),
+      remoteHash = await fingerprint(remote);
+    if (remoteHash !== p.sheet.hash) {
+      if (hash !== p.sheet.hash && hash !== remoteHash)
+        throw Error(
+          'Ambas copias cambiaron. Revisa las diferencias antes de sincronizar. No se ha sobrescrito nada.',
+        );
+      const next = parseTables(remote);
+      return { ...next, sheet: { id, hash: remoteHash } };
+    }
+    if (hash === remoteHash) return p;
+  }
+  // A single atomic batch expands the grid and only writes the managed columns.
+  const metadata = await api('/' + id + '?fields=sheets(properties(sheetId,title,gridProperties(rowCount)))');
+  const requests = [];
+  local.forEach((rows, i) => {
+    const { sheetId, gridProperties } = metadata.sheets.find(
+      (s) => s.properties.title === tabs[i],
+    ).properties;
+    const size = Math.max(gridProperties.rowCount, rows.length + 10);
+    if (size > gridProperties.rowCount)
+      requests.push({
+        appendDimension: { sheetId, dimension: 'ROWS', length: size - gridProperties.rowCount },
+      });
+    requests.push({
+      updateCells: {
+        range: {
+          sheetId,
+          startRowIndex: 0,
+          endRowIndex: size,
+          startColumnIndex: 0,
+          endColumnIndex: headers[i].length,
+        },
+        fields: 'userEnteredValue',
+        rows: rows.map((row) => ({
+          values: row.map((v) => ({
+            userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: v },
+          })),
+        })),
+      },
+    });
+  });
+  await api('/' + id + ':batchUpdate', { requests });
+  return { ...p, sheet: { id, hash } };
+}

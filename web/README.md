@@ -17,3 +17,20 @@ Desde la raíz del repositorio ejecuta `npm ci --prefix web`, `npm test --prefix
 Vercel construye desde la raíz con `vercel.json`. El proyecto utiliza la URL y la clave publicable del proyecto Supabase de Finanzas. Para apuntar a otro proyecto utiliza `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`. Las rutas de correo admitidas en Supabase son `/auth/callback` y `/auth/recovery` bajo el dominio de producción, además de las de la app nativa.
 
 La ruta `/api/atajo` utiliza la migración `202611300001_web_expense_shortcuts.sql`. La clave está limitada a las categorías de gasto y a añadir movimientos en la cuenta elegida. La base de datos guarda su hash.
+
+## Inversiones
+
+Desde Inversiones, importa una vez la copia XLSX del modelo original antes de añadir activos manualmente. El navegador lee la primera hoja (A2:C7, B10, B11 y M:O desde la fila 2). Revisa el resumen antes de confirmar. El original permanece intacto. Los importes se guardan en céntimos en ledger.investments y se sincronizan con el libro privado. Mantén una copia por separado si usas también clientes antiguos que podrían omitir campos nuevos al guardar.
+
+El resultado global compara la última valoración con las aportaciones netas acumuladas. No es una TIR. Los periodos filtran el gráfico desde la última fecha disponible. Para ver resultados individuales introduce el coste de las posiciones abiertas. El ISIN es informativo. Actualiza manualmente los valores con Registrar valoración. Esta sección no incrementa el patrimonio de Inicio para evitar duplicidades con Cuentas.
+
+Para el plan, los objetivos deben sumar 100. Se reparte el presupuesto en proporción a los déficits positivos tras añadirlo a la cartera. Los restos del redondeo se asignan por mayor fracción. La reserva se actualiza manualmente y queda fuera de lo invertido.
+
+### Sincronización opcional con Google
+
+1. Activa Google Sheets API en un proyecto de Google Cloud. Configura la pantalla de consentimiento y, en pruebas, añade la cuenta de Google como usuario de prueba.
+2. Crea un cliente OAuth de aplicación web y registra el origen HTTPS exacto de la aplicación en Orígenes de JavaScript autorizados.
+3. Configura VITE_GOOGLE_CLIENT_ID con el identificador público en Vercel y vuelve a desplegar. No añadas un secreto de cliente al navegador.
+4. En Inversiones abre Google Sheets y autoriza la creación de una hoja nueva. Se solicita drive.file. El token de acceso solo se conserva en memoria durante la sesión de la pestaña. Reconecta al volver o al caducar. La sincronización consulta la hoja cada minuto con la pestaña activa y también tras cambios locales.
+
+Usa Activos (A:H), Historial (A:C) y Plan (A2). Escribe valores, sin fórmulas, en esas columnas administradas. Los objetivos se escriben como números del 0 al 100. Conserva los encabezados y los identificadores. Añade filas de activos con ID vacío para generar uno. Usa una fecha por día en el histórico. Crea pestañas adicionales para análisis propios. Si hay cambios en ambas copias, la sincronización se detiene. Guarda una copia de ambas y concilia los valores manualmente antes de reconectar. Evita editar simultáneamente durante una escritura.

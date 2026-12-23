@@ -1,3 +1,4 @@
+import {check as checkInvestments} from './investments.js';
 import {Temporal} from '@js-temporal/polyfill';
 
 export const kinds = {expense:'Gasto', income:'Ingreso', transfer:'Transferencia', valuation:'Valoración'};
@@ -38,6 +39,7 @@ export function validate(book) {
   const isText = (v,n) => typeof v==='string' && v.trim().length>0 && v.length<=n;
   need(book?.version===1 && book.ledger,'Formato de libro no compatible.');
   const ledger = book.ledger;
+  if(ledger.investments!==undefined)checkInvestments(ledger.investments);
   ledger.budgets ??= [];
   if (ledger.monthlySavingsTargets!==undefined) {
     const targets=ledger.monthlySavingsTargets;

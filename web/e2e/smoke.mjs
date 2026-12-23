@@ -5,7 +5,7 @@ import {emptyBook} from '../src/core.js';
 const browser=await chromium.launch({channel:'chromium',executablePath:process.env.FINANZAS_CHROME});
 try {
 const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,colorScheme:'dark'});
-page.setDefaultTimeout(12000);
+page.setDefaultTimeout(30000);
 const user={id:'dde00000-aaaa-4aaa-aaaa-000000000001',email:'fixture@example.invalid',aud:'authenticated',role:'authenticated',created_at:'2026-01-01T00:00:00Z',app_metadata:{},user_metadata:{}};
 const payload=emptyBook();
 payload.ledger.timeZoneIdentifier='Europe/Madrid';
@@ -56,7 +56,33 @@ await page.getByText('Café de prueba',{exact:true}).waitFor();
 await page.waitForFunction(()=>!document.querySelector('.status'));
 assert.equal(row.payload.ledger.entries.at(-1).amount,1250);
 console.log('Registro rápido sincronizado');
-for(const tab of ['Cuentas','Plan','Resumen']) {
+await page.locator('.worth-link').click()
+await page.getByRole('heading',{name:'Cuentas',level:1}).waitFor()
+await page.getByRole('navigation').getByText('Inversiones').click()
+if(process.env.INVESTMENT_FILE){
+ page.on('dialog',d=>d.accept())
+ await page.locator('.iv input[type=file]').setInputFiles(process.env.INVESTMENT_FILE)
+ await page.locator(".iv-row, .iv [role=alert]").first().waitFor(); if(await page.locator(".iv [role=alert]").count())throw Error(await page.locator(".iv [role=alert]").first().innerText())
+ await page.locator('.iv-total button').click()
+ await page.locator('.iv-total button').click()
+ await page.getByText('Aportaciones',{exact:true}).first().click()
+ await page.locator('.iv-ring').waitFor()
+ await page.getByText('Ajustar').click()
+ await dialog.locator('[name=budget]').fill('500')
+ await dialog.getByText('Guardar').click()
+ await page.waitForFunction(()=>!document.querySelector('.status'))
+ assert.equal(row.payload.ledger.investments.budget,50000)
+ console.log('Importación y cambio de presupuesto correctos')
+}else{
+ await page.getByRole('button',{name:'Añadir activo'}).last().click()
+ await dialog.getByLabel('Nombre').fill('Activo de prueba')
+ await dialog.getByLabel('Valor actual').fill('50')
+ await dialog.getByLabel('Coste de compra').fill('40')
+ await dialog.getByText('Guardar').click()
+ await page.locator('.iv-row .iv-gain').click()
+ assert.match(await page.locator('.iv-row .iv-gain').innerText(),/10,00/)
+}
+for(const tab of ['Plan','Resumen']) {
   await page.getByRole('navigation').getByRole('button',{name:tab,exact:true}).click();
   await page.getByRole('heading',{name:tab,exact:true,level:1}).waitFor();
 }

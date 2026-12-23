@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef,useMemo} from 'react';
 import {createRoot} from 'react-dom/client';
-import {House,CreditCard,ChartNoAxesColumn,ChartPie,Plus,Settings,Leaf,X,Search} from 'lucide-react';
+import {House,TrendingUp,ChartNoAxesColumn,ChartPie,Plus,Settings,Leaf,X,Search} from 'lucide-react';
 import {supabase,readBook,watchBook,synchronize,editBook,dirty,resolve} from './sync';
 import {validate,today as bookToday,balanceSeries,normalize,day,dateLabel,monthStart,monthLabel,kinds,months,activity,euro} from './core';
 import {Home,Accounts,Summary,Card,Row,Icon,MonthPicker,same,find} from './screens';
@@ -12,6 +12,7 @@ import {Plan} from './Planning';
 import {CSVReview} from './CSVReview';
 import {NotificationSettings,disableMonthlyPush} from './NotificationSettings';
 import './style.css';
+import {Investments} from './Investments';
 
 const quickPath='/nuevo-gasto';
 const recoveryPath='/auth/recovery';
@@ -58,7 +59,7 @@ function App() {
   if(!user||recovery)return <Auth recovery={Boolean(user&&recovery)} done={()=>{history.replaceState(null,'','/');setRecovery(false);}}/>;
   return <LedgerApp key={user.id} user={user}/>;
 }
-const tabs=[['Inicio',House],['Cuentas',CreditCard],['Plan',ChartNoAxesColumn],['Resumen',ChartPie]];
+const tabs=[['Inicio',House],['Inversiones',TrendingUp],['Plan',ChartNoAxesColumn],['Resumen',ChartPie]];
 function LedgerApp({user}) {
   const owner=normalize(user.id);
   const requestedMonth=new URLSearchParams(location.search).get('resumen');
@@ -138,12 +139,12 @@ function LedgerApp({user}) {
       try{setState(await resolve(owner,local));runSync();}catch(e){setNotice(e.message);}
     }}>{text}</button>)}</div>{notice&&<p role="alert">{notice}</p>}
   </Card></main>;
-  const props={ledger,today,open,balances,initialMonth:reportMonth?monthStart(reportMonth+'-01'):null};
-  const Screen={Inicio:Home,Cuentas:Accounts,Plan,Resumen:Summary}[tab];
+  const props={commit,setTab,ledger,today,open,balances,initialMonth:reportMonth?monthStart(reportMonth+'-01'):null};
+  const Screen={Inicio:Home,Inversiones:Investments,Cuentas:Accounts,Plan,Resumen:Summary}[tab];
   const titles={movement:panel?.quick?'Nuevo gasto rápido':panel?.item?'Editar movimiento':'Nuevo movimiento',account:panel?.item?'Editar cuenta':'Nueva cuenta',accountDetail:panel?.item?.name,category:panel?.item?'Editar categoría':'Nueva categoría',budget:'Presupuesto mensual',goal:panel?.item?'Editar meta':'Nueva meta',monthlyGoal:'Meta de ahorro mensual',csv:'Importar movimientos CSV',settings:'Ajustes',categories:'Categorías',list:panel?.title??'Movimientos'};
   return <div className="shell">
     <main className="screen" key={tab}>
-      <header><h1>{tab}</h1><button className="icon" aria-label="Ajustes" onClick={()=>{setNotice('');open({type:'settings'});}}><Settings/></button></header>
+      <header>{tab==='Cuentas'&&<button onClick={()=>setTab('Inicio')}>‹ Inicio</button>}<h1>{tab}</h1><button className="icon" aria-label="Ajustes" onClick={()=>{setNotice('');open({type:'settings'});}}><Settings/></button></header>
       {status!=='Sincronizado'&&status!=='Libro preparado'&&<button className="status" onClick={runSync}>{status}</button>}
       <Screen {...props}/>
     </main>
@@ -161,7 +162,7 @@ function LedgerApp({user}) {
     </Sheet>}
   </div>;
 }
-function Tab({label,Graphic,tab,setTab}){return <button aria-current={tab===label?'page':undefined} onClick={()=>setTab(label)}><Graphic size={22}/><span>{label}</span></button>;}
+function Tab({label,Graphic,tab,setTab}){return <button aria-current={(tab==='Cuentas'?'Inicio':tab)===label?'page':undefined} onClick={()=>setTab(label)}><Graphic size={22}/><span>{label}</span></button>;}
 function Sheet({title,close,closing,movement,children}) {
   const ref=useRef(null);
   const backdrop=useRef(false);

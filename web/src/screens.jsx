@@ -31,7 +31,7 @@ export function Row({entry,ledger,open,scope}) {
   </button>;
 }
 const editEntry=(open,item)=>open({type:'movement',item});
-export function Home({ledger,today,open,balances}) {
+export function Home({setTab,ledger,today,open,balances}) {
   const [range,setRange]=useState('1M'),[picked,setPicked]=useState(5);
   const periodLabels={'1S':'en la última semana','1M':'en el último mes','6M':'en los últimos 6 meses','1A':'en el último año',Todo:'desde el inicio'};
   const [historyKey,setHistoryKey]=useState(0);
@@ -44,7 +44,7 @@ export function Home({ledger,today,open,balances}) {
   const note=before.expense ? (delta>0?'+':'')+number(delta/before.expense*100)+' %' : signed(delta);
   return <>
     <Card className="hero-card">
-      <div className="worth"><span>Patrimonio total</span><strong>{euro(worth)}</strong></div>
+      <button className="worth worth-link" onClick={()=>setTab('Cuentas')}><span>Patrimonio total · Ver cuentas ›</span><strong>{euro(worth)}</strong></button>
       {ledger.accounts.length>0&&<>
         <p className={'hero-change '+(trend<0?'expense':'income')}>{signed(trend)} {periodLabels[range]}</p>
         <Chart key={historyKey} label="Evolución del patrimonio" rows={chart} series={['worth']} line variant="hero"/>
