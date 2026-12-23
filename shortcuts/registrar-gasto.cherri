@@ -1,0 +1,57 @@
+#define name Registrar gasto en Finanzas Web v4
+#include 'actions/web'
+#include 'actions/calendar'
+#question financeKey "Pega la clave de Ajustes de Finanzas web" ""
+
+action 'ask' askExpenseDay(date today: 'WFAskActionDefaultAnswerDate'): date {
+    "WFAskActionPrompt": "Fecha del gasto",
+    "WFInputType": "Date"
+}
+
+action 'format.date' expenseDateISO(date selected: 'WFDate'): text {
+    "WFDateFormatStyle": "ISO 8601",
+    "WFISO8601IncludeTime": false,
+    "WFTimeFormatStyle": "None"
+}
+
+const key = text(financeKey)
+const amount = prompt("Importe en euros", "Number")
+const response = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "POST", {
+    "action": "options"
+}, {"Authorization": "Bearer {key}"})
+const data = getDictionary(response)
+const status = getValue(data, "status")
+@state = "{status}"
+if @state != "ready" {
+    const errorMessage = getValue(data, "message")
+    alert("{errorMessage}", "Finanzas")
+    stop()
+}
+const rawOptions = getValue(data, "options")
+const options = getDictionary(rawOptions)
+const labels = getKeys(options)
+const chosen = chooseFromList(labels, "Categoría")
+const category = getValue(options, "{chosen}")
+const concept = prompt("Concepto (opcional)", "Text", "Gasto")
+const today = currentDate()
+const requestId = getValue(data, "requestId")
+const selectedDay = askExpenseDay(today)
+const isoDay = expenseDateISO(selectedDay)
+const result = jsonRequest("https://finanzas-martiinbz.vercel.app/api/atajo", "POST", {
+    "action": "register",
+    "category": "{category}",
+    "amount": "{amount}",
+    "concept": "{concept}",
+    "date": "{isoDay}",
+    "calendarDate": "{selectedDay}",
+    "requestId": "{requestId}"
+}, {"Authorization": "Bearer {key}"})
+const saved = getDictionary(result)
+const confirmation = getValue(saved, "message")
+const resultStatus = getValue(saved, "status")
+@resultState = "{resultStatus}"
+if @resultState == "saved" {
+    showNotification("{confirmation}", "Finanzas", false)
+} else {
+    alert("{confirmation}", "Finanzas")
+}

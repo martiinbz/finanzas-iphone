@@ -8,6 +8,7 @@ artifacts/
 *.xcresult/
 DerivedData/
 .env
+.vercel/
 *.p12
 *.mobileprovision
 *.cer
