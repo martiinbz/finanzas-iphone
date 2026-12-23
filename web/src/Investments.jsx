@@ -5,10 +5,12 @@ import { amount, balance, check, distribute, empty, sum, reserveForecast, window
 import { readOriginal } from './importInvestments';
 import { clientId, authorize, synchronizeSheet } from './investmentSheets';
 import './investments.css';
+import { usePrices, Period, QuoteDetail, MarketResult } from './Prices';
+import { lookup, revalue, estimateSeries } from './market';
 const colors = ['#8bcaff', '#c8b5ff', '#6ee0bf', '#f5d16e', '#ff9e50', '#fa9db5'];
 const pct = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' %';
 const dateText = (d) => d.split('-').reverse().join('/');
-function Gain({ value, cost, percent = false, label }) {
+export function Gain({ value, cost, percent = false, label }) {
   const [relative, toggle] = useState(percent);
   if (cost == null) return <small>Falta coste</small>;
   const diff = value - cost;
@@ -24,7 +26,7 @@ function Gain({ value, cost, percent = false, label }) {
     </button>
   );
 }
-function Graph({ rows, both = false }) {
+export function Graph({ rows, both = false }) {
   const [index, select] = useState(null);
   if (rows.length < 2) return <p className="iv-empty">Faltan valoraciones para trazar este periodo.</p>;
   const keys = both ? ['value', 'paid'] : ['value'],
@@ -109,6 +111,8 @@ function Badge({ a, i }) {
   );
 }
 function SheetLink({ p, save }) {
+  const [customId, configure] = useState(() => localStorage.getItem('finanzas-google-client') || '');
+  const configured = clientId || customId;
   const [token, setToken] = useState(''),
     [msg, message] = useState(''),
     busy = useRef(false);
@@ -150,7 +154,7 @@ function SheetLink({ p, save }) {
           Abrir hoja vinculada
         </a>
       )}
-      {clientId ? (
+      {configured ? (
         <>
           <p>
             Al conectar se sincroniza cada minuto mientras estás en Inversiones. Solo edita los valores de la
@@ -160,7 +164,7 @@ function SheetLink({ p, save }) {
             onClick={async () => {
               try {
                 if (token) return run(token);
-                const key = await authorize();
+                const key = await authorize(configured);
                 setToken(key);
                 await run(key);
               } catch (e) {
@@ -182,16 +186,51 @@ function SheetLink({ p, save }) {
           )}
         </>
       ) : (
-        <p>Falta configurar el cliente de Google para activar la sincronización.</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const id = e.target.elements.oauth.value.trim();
+            localStorage.setItem('finanzas-google-client', id);
+            configure(id);
+          }}
+        >
+          <p>
+            En Google Cloud activa Google Sheets API, crea un cliente OAuth web y añade este origen
+            autorizado:
+          </p>
+          <code>{location.origin}</code>
+          <label>
+            ID público de cliente Google
+            <input
+              name="oauth"
+              required
+              pattern="[0-9]+[a-zA-Z0-9\-]*\.apps\.googleusercontent\.com"
+              placeholder="…apps.googleusercontent.com"
+            />
+          </label>
+          <button>Guardar en este dispositivo</button>
+        </form>
+      )}
+      {!clientId && customId && !token && (
+        <button
+          onClick={() => {
+            localStorage.removeItem('finanzas-google-client');
+            configure('');
+          }}
+        >
+          Cambiar ID de Google
+        </button>
       )}
       <p role="status">{msg}</p>
     </details>
   );
 }
 export function Investments({ ledger, commit, today }) {
-  const p = ledger.investments ?? empty(),
+  const raw = ledger.investments ?? empty();
+  const quotes = usePrices(raw.assets);
+  const p = revalue(raw, quotes),
     assets = p.assets,
-    rows = p.history,
+    rows = raw.history,
     last = rows.at(-1),
     total = balance(p),
     plan = distribute(p);
@@ -202,13 +241,13 @@ export function Investments({ ledger, commit, today }) {
   const dialog = useRef();
   const open = (kind, i) => {
     fail('');
-    setEdit({ kind, i, base: JSON.stringify(p) });
-    dialog.current.showModal();
+    setEdit({ kind, i, base: JSON.stringify(raw) });
+    if (!dialog.current.open) dialog.current.showModal();
   };
   async function save(next) {
     check(next);
     await commit((book) => {
-      if (JSON.stringify(book.ledger.investments ?? empty()) !== JSON.stringify(p))
+      if (JSON.stringify(book.ledger.investments ?? empty()) !== JSON.stringify(raw))
         throw Error('La cartera cambió. Vuelve a abrir la edición.');
       book.ledger.investments = next;
     });
@@ -216,12 +255,12 @@ export function Investments({ ledger, commit, today }) {
   async function submit(e) {
     e.preventDefault();
     try {
-      if (edit.base !== JSON.stringify(p))
+      if (edit.base !== JSON.stringify(raw))
         throw Error('Cierra y vuelve a abrir para ver los últimos cambios.');
       const data = new FormData(e.target),
         get = (k) => String(data.get(k) ?? '').trim(),
         n = (k) => amount(get(k));
-      const next = structuredClone(p);
+      const next = structuredClone(raw);
       if (edit.kind === 'plan') {
         next.budget = n('budget');
         next.assets.forEach((a, i) => (a.target = n('t' + i)));
@@ -237,6 +276,8 @@ export function Investments({ ledger, commit, today }) {
           id: assets[edit.i]?.id ?? crypto.randomUUID(),
           name: get('name'),
           code: get('code').toUpperCase(),
+          symbol: get('symbol').toUpperCase(),
+          units: get('units') ? Number(get('units')) : 0,
           value: n('value'),
           target: n('target'),
           cost: get('cost') ? n('cost') : null,
@@ -253,6 +294,16 @@ export function Investments({ ledger, commit, today }) {
   }
   const a = assets[edit?.i],
     different = last && last.value !== total;
+  const live = assets.some((a) => a.units && quotes[lookup(a)]?.rows);
+  const plotted =
+    live && last && today.toString() >= last.date
+      ? [
+          ...rows.filter((r) => r.date !== today.toString()),
+          { date: today.toString(), paid: last.paid, value: total },
+        ]
+      : rows;
+  const recorded = windowRows(plotted, period);
+  const simulated = recorded.length < 2 && period !== 'Máx' ? estimateSeries(assets, quotes, period) : [];
   const input = (key, label, value, optional = false) => (
     <label key={key}>
       {label}
@@ -328,48 +379,54 @@ export function Investments({ ledger, commit, today }) {
               <small>Valor de la cartera</small>
               <div className="iv-flex iv-total">
                 <strong>{euro(total)}</strong>
-                {last && !different && <Gain value={total} cost={last.paid} label="la cartera" />}
+                {last && (!different || live) && <Gain value={total} cost={last.paid} label="la cartera" />}
               </div>
               <small>
-                {different
-                  ? 'Pendiente de registrar valoración'
-                  : last
-                    ? 'Sobre lo aportado · ' + dateText(last.date)
-                    : 'Registra tu primera valoración'}
+                {live
+                  ? 'Estimación · Últimas cotizaciones y valores manuales'
+                  : different
+                    ? 'Pendiente de registrar valoración'
+                    : last
+                      ? 'Sobre lo aportado · ' + dateText(last.date)
+                      : 'Registra tu primera valoración'}
               </small>
             </div>
-            <div className="iv-period">
-              {['1D', '1S', '1M', '1A', 'YTD', 'Máx'].map((s) => (
-                <button key={s} aria-pressed={period === s} onClick={() => range(s)}>
-                  {s}
-                </button>
-              ))}
-            </div>
-            <Graph key={period} rows={windowRows(rows, period)} />
+            <Period period={period} change={range} />
+            <Graph key={period} rows={simulated.length >= 2 ? simulated : recorded} />
+            {simulated.length >= 2 && (
+              <small>
+                Simulación con las unidades actuales durante todo el periodo. El histórico registrado se
+                conserva aparte.
+              </small>
+            )}
             <div>
               <div className="iv-flex">
                 <h2>Inversiones</h2>
-                <small>Desde la compra</small>
+                <small>{period === 'Máx' ? 'Desde la compra¹' : 'Mercado · ' + period}</small>
               </div>
               {assets.map((a, i) => (
                 <div className="iv-row" key={a.id}>
-                  <button onClick={() => open('asset', i)}>
+                  <button onClick={() => open('detail', i)}>
                     <Badge a={a} i={i} />
                     <span>
                       {a.name}
                       <small>{euro(a.value)}</small>
                     </span>
                   </button>{' '}
-                  {a.cost == null ? (
-                    <button className="iv-cost" onClick={() => open('asset', i)}>
-                      Añadir coste
-                    </button>
-                  ) : (
-                    <Gain value={a.value} cost={a.cost} label={a.name} percent />
-                  )}
+                  <MarketResult
+                    asset={a}
+                    quote={quotes[lookup(a)]}
+                    period={period}
+                    edit={() => open('asset', i)}
+                  />
                 </div>
               ))}
             </div>
+            <small>
+              {period === 'Máx'
+                ? '¹ Sin coste, Mercado muestra el cambio de cotización desde el primer dato disponible.'
+                : 'Variación del precio en el periodo. En euros se aplica a la cantidad actual o estimada. No incluye operaciones ni dividendos.'}
+            </small>
             <button onClick={() => open('record')}>Registrar valoración</button>
             <div>
               <h2>Evolución histórica</h2>
@@ -453,7 +510,7 @@ export function Investments({ ledger, commit, today }) {
             )}
           </>
         ))}
-      {!!assets.length && <SheetLink p={p} save={save} />}
+      {!!assets.length && <SheetLink p={raw} save={save} />}
       <dialog
         ref={dialog}
         onClose={() => {
@@ -461,7 +518,16 @@ export function Investments({ ledger, commit, today }) {
           fail('');
         }}
       >
-        {edit && (
+        {edit?.kind === 'detail' && a && (
+          <QuoteDetail
+            asset={a}
+            quote={quotes[lookup(a)]}
+            initial={period}
+            close={() => dialog.current.close()}
+            edit={() => open('asset', edit.i)}
+          />
+        )}
+        {edit && edit.kind !== 'detail' && (
           <form onSubmit={submit}>
             <h2>
               {edit.kind === 'plan'
@@ -505,9 +571,28 @@ export function Investments({ ledger, commit, today }) {
                 </label>
                 <label>
                   ISIN o símbolo (opcional)
-                  <input name="code" defaultValue={a?.code} />
+                  <input name="code" maxLength="22" defaultValue={a?.code || (a ? lookup(a) : '')} />
                 </label>
-                {input('value', 'Valor actual (€)', a?.value)}
+                <label>
+                  Símbolo de mercado alternativo (opcional)
+                  <input name="symbol" maxLength="22" placeholder="Ej. VWCE.DE" defaultValue={a?.symbol} />
+                </label>
+                <label>
+                  Participaciones o unidades (opcional)
+                  <input
+                    name="units"
+                    type="number"
+                    step="any"
+                    min="0"
+                    inputMode="decimal"
+                    defaultValue={a?.units || ''}
+                  />
+                </label>
+                <small>
+                  Con unidades y cotización en euros, el valor se estima automáticamente. Comprueba el
+                  producto en el gráfico antes de registrar una valoración.
+                </small>
+                {input('value', 'Valor actual (€)', a?.value ?? 0)}
                 {input('cost', 'Coste de compra acumulado (€), opcional', a?.cost, true)}
                 {input('target', 'Objetivo (%)', a?.target ?? (assets.length ? 0 : 10000))}
                 {input('reserve', 'Reserva sin invertir (€)', a?.reserve ?? 0)}

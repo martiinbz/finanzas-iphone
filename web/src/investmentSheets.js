@@ -9,6 +9,8 @@ const headers = [
     'ISIN o símbolo',
     'Reserva EUR',
     'Unidad EUR',
+    'Símbolo alternativo',
+    'Unidades',
     'ID',
   ],
   ['Fecha AAAA-MM-DD', 'Aportado EUR', 'Valor EUR'],
@@ -26,6 +28,8 @@ export function tables(p) {
         a.code,
         a.reserve / 100,
         (a.unitPrice ?? 0) / 100,
+        a.symbol || '',
+        a.units || 0,
         a.id,
       ]),
     ],
@@ -39,7 +43,9 @@ export function parseTables(data) {
       throw Error('No cambies los encabezados de la hoja.');
     return rest.filter((r) => r.some((v) => v !== '' && v != null));
   });
-  const assets = rows[0].map(([name, target, value, cost, code, reserve, unitPrice, id]) => ({
+  const assets = rows[0].map(([name, target, value, cost, code, reserve, unitPrice, symbol, units, id]) => ({
+    symbol: String(symbol || ''),
+    units: Number(units || 0),
     name: String(name || '').trim(),
     target: amount(target),
     value: amount(value),
@@ -60,7 +66,7 @@ export function parseTables(data) {
 }
 export const clientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID;
 let loading;
-export function authorize() {
+export function authorize(publicId = clientId) {
   if (!loading)
     loading = new Promise((resolve, reject) => {
       const el = document.createElement('script');
@@ -78,7 +84,7 @@ export function authorize() {
         const fail = () => reject(Error('No se pudo autorizar Google Sheets.'));
         window.google.accounts.oauth2
           .initTokenClient({
-            client_id: clientId,
+            client_id: publicId,
             scope: 'https://www.googleapis.com/auth/drive.file',
             error_callback: fail,
             callback: (r) => (r.access_token ? resolve(r.access_token) : fail()),
@@ -123,7 +129,7 @@ export async function synchronizeSheet(p, token) {
     id = created.spreadsheetId;
   } else {
     if (!/^[\w-]+$/.test(id)) throw Error('ID de hoja inválido.');
-    const ranges = ['Activos!A:H', 'Historial!A:C', 'Plan!A:A'];
+    const ranges = ['Activos!A:J', 'Historial!A:C', 'Plan!A:A'];
     const read = async () =>
       (
         await api(

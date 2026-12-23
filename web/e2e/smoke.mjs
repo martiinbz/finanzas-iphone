@@ -75,12 +75,24 @@ if(process.env.INVESTMENT_FILE){
  console.log('Importación y cambio de presupuesto correctos')
 }else{
  await page.getByRole('button',{name:'Añadir activo'}).last().click()
+ await page.route('**/api/cotizacion?*',route=>route.fulfill({json:{name:'Prueba',symbol:'TEST',currency:'EUR',rows:[{date:'2026-02-01',value:1800},{date:'2026-02-02',value:2000},{date:'2026-02-03',value:2500}]}}))
  await dialog.getByLabel('Nombre').fill('Activo de prueba')
+ await dialog.getByLabel('ISIN o símbolo').fill('TEST')
+ await dialog.getByLabel('Participaciones o unidades').fill('2')
  await dialog.getByLabel('Valor actual').fill('50')
  await dialog.getByLabel('Coste de compra').fill('40')
  await dialog.getByText('Guardar').click()
  await page.locator('.iv-row .iv-gain').click()
  assert.match(await page.locator('.iv-row .iv-gain').innerText(),/10,00/)
+ await page.getByText('1D',{exact:true}).click()
+ await page.locator('.iv-row .iv-gain').click()
+ assert.match(await page.locator('.iv-row .iv-gain').innerText(),/25 %/)
+ await page.locator('.iv-row button').first().click()
+ await dialog.locator('.iv-graph svg').waitFor()
+ await dialog.getByText('1M',{exact:true}).click()
+ await dialog.getByText('Editar activo').click()
+ await dialog.getByText('Cancelar').click()
+ console.log('Ficha y cambio de periodo verificados')
 }
 for(const tab of ['Plan','Resumen']) {
   await page.getByRole('navigation').getByRole('button',{name:tab,exact:true}).click();

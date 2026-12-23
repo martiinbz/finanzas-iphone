@@ -22,7 +22,7 @@ La ruta `/api/atajo` utiliza la migración `202611300001_web_expense_shortcuts.s
 
 Desde Inversiones, importa una vez la copia XLSX del modelo original antes de añadir activos manualmente. El navegador lee la primera hoja (A2:C7, B10, B11 y M:O desde la fila 2). Revisa el resumen antes de confirmar. El original permanece intacto. Los importes se guardan en céntimos en ledger.investments y se sincronizan con el libro privado. Mantén una copia por separado si usas también clientes antiguos que podrían omitir campos nuevos al guardar.
 
-El resultado global compara la última valoración con las aportaciones netas acumuladas. No es una TIR. Los periodos filtran el gráfico desde la última fecha disponible. Para ver resultados individuales introduce el coste de las posiciones abiertas. El ISIN es informativo. Actualiza manualmente los valores con Registrar valoración. Esta sección no incrementa el patrimonio de Inicio para evitar duplicidades con Cuentas.
+El resultado global compara la última valoración con las aportaciones netas acumuladas. No es una TIR. Los periodos filtran el gráfico desde la última fecha disponible. Para ver resultados individuales introduce el coste de las posiciones abiertas. Guarda el histórico con Registrar valoración. Esta sección no incrementa el patrimonio de Inicio para evitar duplicidades con Cuentas.
 
 Para el plan, los objetivos deben sumar 100. Se reparte el presupuesto en proporción a los déficits positivos tras añadirlo a la cartera. Los restos del redondeo se asignan por mayor fracción. La reserva se actualiza manualmente y queda fuera de lo invertido.
 
@@ -30,7 +30,16 @@ Para el plan, los objetivos deben sumar 100. Se reparte el presupuesto en propor
 
 1. Activa Google Sheets API en un proyecto de Google Cloud. Configura la pantalla de consentimiento y, en pruebas, añade la cuenta de Google como usuario de prueba.
 2. Crea un cliente OAuth de aplicación web y registra el origen HTTPS exacto de la aplicación en Orígenes de JavaScript autorizados.
-3. Configura VITE_GOOGLE_CLIENT_ID con el identificador público en Vercel y vuelve a desplegar. No añadas un secreto de cliente al navegador.
+3. Introduce el ID público en Inversiones → Google Sheets, o configura VITE_GOOGLE_CLIENT_ID en Vercel antes de compilar para usarlo en todos los dispositivos. No añadas un secreto de cliente al navegador.
 4. En Inversiones abre Google Sheets y autoriza la creación de una hoja nueva. Se solicita drive.file. El token de acceso solo se conserva en memoria durante la sesión de la pestaña. Reconecta al volver o al caducar. La sincronización consulta la hoja cada minuto con la pestaña activa y también tras cambios locales.
 
-Usa Activos (A:H), Historial (A:C) y Plan (A2). Escribe valores, sin fórmulas, en esas columnas administradas. Los objetivos se escriben como números del 0 al 100. Conserva los encabezados y los identificadores. Añade filas de activos con ID vacío para generar uno. Usa una fecha por día en el histórico. Crea pestañas adicionales para análisis propios. Si hay cambios en ambas copias, la sincronización se detiene. Guarda una copia de ambas y concilia los valores manualmente antes de reconectar. Evita editar simultáneamente durante una escritura.
+Usa Activos (A:J), Historial (A:C) y Plan (A2). Escribe valores, sin fórmulas, en esas columnas administradas. Los objetivos se escriben como números del 0 al 100. Conserva los encabezados y los identificadores. Añade filas de activos con ID vacío para generar uno. Usa una fecha por día en el histórico. Crea pestañas adicionales para análisis propios. Si hay cambios en ambas copias, la sincronización se detiene. Guarda una copia de ambas y concilia los valores manualmente antes de reconectar. Evita editar simultáneamente durante una escritura.
+
+
+### Cotizaciones
+
+La ruta /api/cotizacion?code= consulta el histórico diario de Yahoo Finance en euros. Es una fuente no oficial con disponibilidad y retraso variables. Puede haber diferencias respecto al valor liquidativo de la entidad. La petición solo incluye el ISIN o símbolo. Comprueba el nombre del instrumento, el símbolo y la fecha de la ficha. Si hay varias clases, usa el símbolo alternativo en euros que corresponda. Para Bitcoin puedes usar BTC. En el desarrollo local hace falta ejecutar las funciones de Vercel además de Vite.
+
+Con unidades indicadas, la vista calcula el valor según el último precio disponible al abrir Inversiones y cada 30 minutos con la pestaña visible. En caso de fallo se conserva el último valor manual. Registrar valoración confirma la foto diaria y el capital aportado. Solo los registros guardados se vuelcan al histórico de Sheets. No hay órdenes automáticas ni conexión a un bróker.
+
+En los periodos acotados se compara el precio de cierre con el último cierre disponible al inicio del periodo. 1D compara sesiones, sin datos intradía. El importe de la variación usa las unidades actuales o, si faltan, las estima dividiendo el valor manual por la cotización. Máx en las filas usa el coste personal si existe. En la ficha siempre se ve la serie del instrumento. En periodos sin suficientes registros, una simulación identificada como tal permite ver cómo habrían evolucionado las cantidades actuales cuando todos los activos tienen precios y unidades.

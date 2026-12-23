@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { series, performance, revalue, lookup } from '../src/market.js';
+import { quote } from '../../api/cotizacion.mjs';
+const rows = ['2025-12-31', '2026-01-02', '2026-01-05', '2026-01-06', '2026-01-09', '2026-01-12'].map(
+  (date, i) => ({ date, value: 1000 + 100 * i }),
+);
+test('la sesión anterior es el viernes y los periodos respetan el calendario', () => {
+  assert.deepEqual(series(rows, '1D'), rows.slice(-2));
+  assert.deepEqual(series(rows, '1S'), rows.slice(2));
+  assert.deepEqual(series(rows, 'YTD'), rows);
+  assert.deepEqual(series([], '1D'), []);
+  assert.equal(performance({ units: 2 }, rows.slice(-1), '1S'), null);
+});
+test('valor de las participaciones y rendimiento desde compra o mercado', () => {
+  const asset = { code: 'BTC', units: 0.5, value: 1000, cost: 300 };
+  const current = revalue({ assets: [asset] }, { BTC: { rows } }).assets[0];
+  assert.equal(current.value, 750);
+  assert.equal(asset.value, 1000);
+  assert.deepEqual(performance(current, rows, '1D'), { value: 750, cost: 700 });
+  assert.deepEqual(performance(current, rows, 'Máx'), { value: 750, cost: 300 });
+  assert.equal(lookup({ name: 'BTC' }), 'BTC');
+  assert.equal(lookup({ name: 'ORO' }), '');
+});
+test('la búsqueda ignora USD y cierra en EUR, sin duplicar fechas', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.includes('search'))
+      return Response.json({
+        quotes: ['A', 'B'].map((symbol) => ({ symbol, quoteType: 'ETF', isYahooFinance: true })),
+      });
+    return Response.json({
+      chart: {
+        result: [
+          {
+            meta: { currency: url.includes('/A?') ? 'USD' : 'EUR' },
+            timestamp: [86400, 86401, 172800],
+            indicators: { quote: [{ close: [6, 7, 8] }] },
+          },
+        ],
+      },
+    });
+  });
+  const r = await quote('IE0000000000');
+  assert.equal(r.symbol, 'B');
+  assert.deepEqual(r.rows, [
+    { date: '1970-01-02', value: 700 },
+    { date: '1970-01-03', value: 800 },
+  ]);
+});
+import { estimateSeries } from '../src/market.js';
+test('las posiciones incompletas no producen una curva ficticia', () => {
+  const assets = [
+    { code: 'AAA', units: 3 },
+    { code: 'BBB', units: 2 },
+  ];
+  assert.deepEqual(estimateSeries(assets, { AAA: { rows } }, '1D'), []);
+  assert.deepEqual(
+    estimateSeries(assets, { AAA: { rows }, BBB: { rows } }, '1D').map((r) => r.value),
+    [7000, 7500],
+  );
+});

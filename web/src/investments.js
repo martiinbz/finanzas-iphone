@@ -16,6 +16,8 @@ export function check(p) {
       (a) =>
         !a.name?.trim() ||
         !cents(a.value) ||
+        (a.units != null && (!Number.isFinite(a.units) || a.units < 0 || a.units > 1e12)) ||
+        [a.symbol, a.code].some((c) => c && (typeof c !== 'string' || !/^[a-zA-Z0-9.-]{1,22}$/.test(c))) ||
         !cents(a.target) ||
         a.target > 10000 ||
         !cents(a.reserve) ||
@@ -80,6 +82,8 @@ export function fromOriginal(cells) {
       target: amount(cells['B' + i]),
       value: amount(cells['C' + i]),
       cost: null,
+      symbol: '',
+      units: 0,
       code: '',
       reserve: /^oro$/i.test(name) ? amount(cells.B11 || 0) : 0,
     });

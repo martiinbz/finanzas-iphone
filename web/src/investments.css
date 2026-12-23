@@ -190,3 +190,33 @@
   accent-color: var(--green);
   width: 100%;
 }
+.iv-detail {
+  display: grid;
+  overflow: auto;
+  gap: 18px;
+  padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
+}
+.iv-copy {
+  background: none;
+  color: var(--teal);
+  font-size: 0.87rem;
+  user-select: text;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.iv-result {
+  text-align: right;
+}
+.iv-result small {
+  display: block;
+  margin-top: -5px;
+}
+.iv .iv-detail .iv-total strong {
+  font-size: clamp(23px, 7vw, 34px);
+}
+.iv details code {
+  overflow-wrap: anywhere;
+}
