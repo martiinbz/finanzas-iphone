@@ -10,6 +10,15 @@ export function lookup(a) {
         : '');
   return code.trim().toUpperCase();
 }
+// A window that includes the initial deposit must also include its first recorded gain.
+export function coversInception(period, start, end) {
+  if (period === 'Máx') return true;
+  if (!start || !end || start > end) return false;
+  const last = Temporal.PlainDate.from(end);
+  if (period === 'YTD') return start >= last.with({month:1,day:1}).toString();
+  const duration = {'1D':{days:1},'1S':{weeks:1},'1M':{months:1},'1A':{years:1}}[period];
+  return start >= last.subtract(duration).toString();
+}
 export function series(rows, period, end = rows.at(-1)?.date) {
   if (!rows.length || !end) return [];
   const points = rows.filter((r) => r.date <= end);
@@ -36,11 +45,12 @@ export function positionStart(asset, purchases = [], portfolioStart) {
   return portfolioStart;
 }
 export function positionSeries(rows, period, start, end) {
-  if (period !== 'Máx') return series(rows, period, end);
-  return start ? series(rows, period, end).filter(r => r.date >= start) : [];
+  if (period === 'Máx' && !start) return [];
+  const points = series(rows, period, end);
+  return start ? points.filter(r => r.date >= start) : points;
 }
 export function performance(asset, rows, period, end, start) {
-  if (period === 'Máx' && asset.cost != null) return { value: asset.value, cost: asset.cost };
+  if (coversInception(period, start, end ?? rows.at(-1)?.date) && asset.cost != null) return { value: asset.value, cost: asset.cost };
   const points = positionSeries(rows, period, start, end);
   if (points.length < 2) return null;
   const first = points[0].value,

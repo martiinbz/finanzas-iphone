@@ -13,7 +13,7 @@ import { readOriginal } from './importInvestments';
 import { clientId, prepareGoogle, authorize, synchronizeSheet } from './investmentSheets';
 import './investments.css';
 import { Period, QuoteDetail, MarketResult } from './Prices';
-import { lookup, revalue, estimateSeries, series, positionStart } from './market';
+import { lookup, revalue, estimateSeries, series, positionStart, coversInception } from './market';
 const colors = ['#8bcaff', '#c8b5ff', '#6ee0bf', '#f5d16e', '#ff9e50', '#fa9db5'];
 const pct = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' %';
 const dateText = (d) => d.split('-').reverse().join('/');
@@ -381,16 +381,19 @@ export function Investments({ ledger, commit, today, quotes }) {
           { date: today.toString(), paid: last.paid, value: total },
         ]
       : rows;
-  // A week-old manual snapshot must not be used as yesterday's close.
-  const recorded = period === 'Máx' ? plotted.filter(row => first && row.date >= first) : period === '1D' ? windowRows(plotted, period) : series(plotted, period);
+  const end = today.toString();
+  const entire = coversInception(period, first, end);
+  const recorded = entire
+    ? plotted.filter(row => first && row.date >= first)
+    : period === '1D' ? windowRows(plotted, period) : series(plotted, period, end);
   const simulated =
-    (recorded.length < 2 || (period === '1D' && live && recorded.at(-1)?.date !== today.toString())) &&
-    period !== 'Máx'
-      ? estimateSeries(assets, quotes, period)
+    !entire && (recorded.length < 2 || (period === '1D' && live && recorded.at(-1)?.date !== end))
+      ? estimateSeries(assets, quotes, period).filter(row => !first || row.date >= first)
       : [];
   const chartRows = simulated.length >= 2 ? simulated : recorded;
-  const result =
-    period === 'Máx' && (!last || (different && !live)) ? null : periodResult(chartRows, period, total);
+  const result = entire && (!last || (different && !live))
+    ? null
+    : periodResult(chartRows, entire ? 'Máx' : period, total);
   const input = (key, label, value, optional = false) => (
     <label key={key}>
       {label}
@@ -473,18 +476,13 @@ export function Investments({ ledger, commit, today, quotes }) {
                 {result ? <Gain {...result} label="la cartera" /> : <small>Sin datos</small>}
               </div>
               <small>
-                {period !== 'Máx'
-                  ? result
-                    ? period +
-                      (simulated.length >= 2 ? ' · Posiciones actuales' : ' · Sin aportaciones netas')
-                    : 'Faltan datos del periodo'
-                  : live
-                    ? 'Estimación · Últimas cotizaciones y valores manuales'
-                    : different
-                      ? 'Pendiente de registrar valoración'
-                      : last
-                        ? 'Sobre lo aportado · ' + dateText(last.date)
-                        : 'Registra tu primera valoración'}
+                {!result
+                  ? 'Faltan datos del periodo'
+                  : entire
+                    ? 'Sobre lo aportado desde el ' + dateText(first)
+                    : simulated.length >= 2
+                      ? period + ' · Posiciones actuales'
+                      : 'Desde el ' + dateText(chartRows[0].date) + ' · Dietz modificado'}
               </small>
             </div>
             <Period period={period} change={range} />
@@ -498,7 +496,7 @@ export function Investments({ ledger, commit, today, quotes }) {
             <div>
               <div className="iv-flex">
                 <h2>Inversiones</h2>
-                <small>{period === 'Máx' ? 'Desde el inicio' : 'Mercado · ' + period}</small>
+                <small>{entire ? 'Desde el inicio' : 'Mercado · ' + period}</small>
               </div>
               {assets.map((a, i) => (
                 <div className="iv-row" key={a.id}>
@@ -512,6 +510,7 @@ export function Investments({ ledger, commit, today, quotes }) {
                   <MarketResult
                     asset={a}
                     quote={quotes[lookup(a)]}
+                    end={end}
                     start={startFor(a)}
                     period={period}
                     edit={() => open('asset', i)}
@@ -667,6 +666,7 @@ export function Investments({ ledger, commit, today, quotes }) {
           <QuoteDetail
             asset={a}
             quote={quotes[lookup(a)]}
+            end={end}
             start={startFor(a)}
             initial={period}
             close={() => dialog.current.close()}

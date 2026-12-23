@@ -91,3 +91,17 @@ test('Máx excludes pre-investment prices in both the position and the detail', 
   assert.equal(positionStart({...asset, units:1}, purchases, start), rows[4].date);
   assert.deepEqual(positionSeries(rows,'1D',start),rows.slice(-2));
 });
+
+import { coversInception } from '../src/market.js';
+test('annual windows include initial gains only when they cover the investment', () => {
+  const start='2026-01-01', end='2026-12-23';
+  for (const period of ['1A','YTD','Máx']) {
+    assert.equal(coversInception(period,start,end),true);
+    assert.deepEqual(positionSeries(rows,period,start,end),rows.slice(1));
+    assert.deepEqual(performance({cost:1000,value:1500},rows,period,end,start),{cost:1000,value:1500});
+  }
+  assert.equal(coversInception('1A',start,'2027-01-02'),false);
+  assert.equal(coversInception('YTD',start,'2027-01-01'),false);
+  assert.equal(coversInception('1M',start,end),false);
+  assert.equal(coversInception('1A',undefined,end),false);
+});
