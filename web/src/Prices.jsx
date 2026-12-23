@@ -2,7 +2,8 @@ import { isPrivate, mask } from './privacy';
 import { unitPrice } from './Daily';
 import { supabase } from './sync';
 import React, { useEffect, useState } from 'react';
-import { lookup, positionSeries, performance, coversInception } from './market';
+import { openingDay, positionReturn } from './returns';
+import { lookup, positionSeries } from './market';
 import { Graph, Gain } from './Investments';
 import { euro } from './privacy';
 import { Copy, X } from 'lucide-react';
@@ -99,37 +100,23 @@ export function Period({ period, change }) {
     </div>
   );
 }
-export function MarketResult({ asset, quote, period, start, end, edit }) {
-  const result = performance(asset, quote?.rows ?? [], period, end, start);
-  if (!result)
-    return (
-      <button className="iv-cost" onClick={edit}>
-        {!lookup(asset)
-          ? 'Añadir ISIN'
-          : quote?.error
-            ? 'Revisar código'
-            : period === 'Máx'
-              ? 'Añadir coste'
-              : 'Sin datos'}
-      </button>
-    );
-  return (
-    <div className="iv-result">
-      <Gain {...result} label={asset.name} percent />
-      {coversInception(period, start, end) && asset.cost == null && <small>Mercado</small>}
-    </div>
-  );
+export function MarketResult({ asset, quote, period, end, portfolio }) {
+  const result = positionReturn(portfolio,asset,quote,period,end);
+  if (end <= openingDay) return <small>—</small>;
+  if (result.reason) return <small>{result.reason}</small>;
+  return <div className="iv-result"><Gain {...result} label={asset.name} percent /></div>;
 }
-export function QuoteDetail({ asset, quote, initial, start, end, close, edit }) {
+export function QuoteDetail({ asset, quote, initial, start, end, close, edit, portfolio }) {
   const [period, change] = useState(initial),
     [copied, mark] = useState('');
+  const result = positionReturn(portfolio,asset,quote,period,end);
   const rows = positionSeries(quote?.rows ?? [], period, start, end);
   const last = rows.at(-1),
     code = asset.code || lookup(asset);
   return (
     <div className="iv-detail">
       <div className="iv-flex">
-        <h2>Cotización</h2>
+        <h2>Cotización de mercado</h2>
         <button aria-label="Cerrar cotización" onClick={close}>
           <X size={18} />
         </button>
@@ -185,12 +172,10 @@ export function QuoteDetail({ asset, quote, initial, start, end, close, edit }) 
           {isPrivate() ? mask : asset.units}
         </div>
       )}
-      {asset.cost != null && (
-        <div className="iv-flex">
-          <small>Desde la compra</small>
-          <Gain value={asset.value} cost={asset.cost} label="la posición" />
-        </div>
-      )}
+      <div className="iv-flex">
+        <small>Tu rentabilidad · {period}</small>
+        {result.reason ? <small>{result.reason}</small> : <Gain {...result} label="la posición" percent />}
+      </div>
       <button onClick={edit}>Editar activo</button>
     </div>
   );

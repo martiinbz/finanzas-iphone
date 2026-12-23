@@ -1,3 +1,4 @@
+import { openingDay, carriedReturn, periodBoundary, baseDay } from './returns';
 import { isPrivate, togglePrivacy, mask } from './privacy';
 import { proposedOrder, startBatch, transferPurchase } from './orders';
 import { Daily } from './Daily';
@@ -383,15 +384,17 @@ export function Investments({ ledger, commit, today, quotes }) {
       : rows;
   const end = today.toString();
   const entire = coversInception(period, first, end);
-  const recorded = entire
+  const boundary = periodBoundary(period,end);
+  const carried = !entire && boundary >= openingDay;
+  const recorded = carried ? plotted.filter(row=>row.date>=boundary) : entire
     ? plotted.filter(row => first && row.date >= first)
     : period === '1D' ? windowRows(plotted, period) : series(plotted, period, end);
   const simulated =
-    !entire && (recorded.length < 2 || (period === '1D' && live && recorded.at(-1)?.date !== end))
+    !carried && !entire && (recorded.length < 2 || (period === '1D' && live && recorded.at(-1)?.date !== end))
       ? estimateSeries(assets, quotes, period).filter(row => !first || row.date >= first)
       : [];
   const chartRows = simulated.length >= 2 ? simulated : recorded;
-  const result = entire && (!last || (different && !live))
+  const result = carried ? (ready && recorded.at(-1)?.date === end ? carriedReturn(recorded,boundary,raw) : null) : entire && (!last || (different && !live))
     ? null
     : periodResult(chartRows, entire ? 'Máx' : period, total);
   const input = (key, label, value, optional = false) => (
@@ -478,6 +481,8 @@ export function Investments({ ledger, commit, today, quotes }) {
               <small>
                 {!result
                   ? 'Faltan datos del periodo'
+                  : carried
+                    ? 'Sobre el cierre del ' + dateText(boundary) + ' y las aportaciones posteriores'
                   : entire
                     ? 'Sobre lo aportado desde el ' + dateText(first)
                     : simulated.length >= 2
@@ -496,7 +501,7 @@ export function Investments({ ledger, commit, today, quotes }) {
             <div>
               <div className="iv-flex">
                 <h2>Inversiones</h2>
-                <small>{entire ? 'Desde el inicio' : 'Mercado · ' + period}</small>
+                <small>{end <= openingDay ? 'Rentabilidad desde 2027' : baseDay(period,end) === openingDay ? 'Desde enero de 2027' : 'Tu rentabilidad · ' + period}</small>
               </div>
               {assets.map((a, i) => (
                 <div className="iv-row" key={a.id}>
@@ -511,9 +516,8 @@ export function Investments({ ledger, commit, today, quotes }) {
                     asset={a}
                     quote={quotes[lookup(a)]}
                     end={end}
-                    start={startFor(a)}
+                    portfolio={raw}
                     period={period}
-                    edit={() => open('asset', i)}
                   />
                 </div>
               ))}
@@ -668,6 +672,7 @@ export function Investments({ ledger, commit, today, quotes }) {
             quote={quotes[lookup(a)]}
             end={end}
             start={startFor(a)}
+            portfolio={raw}
             initial={period}
             close={() => dialog.current.close()}
             edit={() => open('asset', edit.i)}
