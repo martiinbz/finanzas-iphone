@@ -4,7 +4,7 @@ import { Plus, Bitcoin, Globe2, Mountain, Coins, ChartColumn, Layers, Settings2 
 import { euro } from './core';
 import { amount, balance, check, distribute, empty, sum, reserveForecast, windowRows } from './investments';
 import { readOriginal } from './importInvestments';
-import { clientId, authorize, synchronizeSheet } from './investmentSheets';
+import { clientId, prepareGoogle, authorize, synchronizeSheet } from './investmentSheets';
 import './investments.css';
 import { usePrices, Period, QuoteDetail, MarketResult } from './Prices';
 import { lookup, revalue, estimateSeries } from './market';
@@ -144,7 +144,9 @@ function SheetLink({ p, save }) {
     };
   }, [p, token]);
   return (
-    <details className="card">
+    <details className="card" onToggle={event => {
+      if (event.currentTarget.open && configured) prepareGoogle().catch(e => message(e.message));
+    }}>
       <summary>Google Sheets</summary>
       {p.sheet && (
         <a

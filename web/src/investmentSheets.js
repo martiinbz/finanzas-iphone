@@ -64,9 +64,13 @@ export function parseTables(data) {
     .sort((a, b) => a.date.localeCompare(b.date));
   return check({ assets, history, budget: amount(rows[2][0]?.[0]) });
 }
-export const clientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID;
+// Public OAuth client registered for this deployment only.
+export const clientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID ||
+  (globalThis.location?.origin === 'https://finanzas-martiinbz.vercel.app'
+    ? '527182319670-fd84e8h0ult04hhfa76b4tdl1hs0m1jr.apps.googleusercontent.com'
+    : '');
 let loading;
-export function authorize(publicId = clientId) {
+export function prepareGoogle() {
   if (!loading)
     loading = new Promise((resolve, reject) => {
       const el = document.createElement('script');
@@ -78,7 +82,10 @@ export function authorize(publicId = clientId) {
       };
       document.head.append(el);
     });
-  return loading.then(
+  return loading;
+}
+export function authorize(publicId = clientId) {
+  return prepareGoogle().then(
     () =>
       new Promise((resolve, reject) => {
         const fail = () => reject(Error('No se pudo autorizar Google Sheets.'));
