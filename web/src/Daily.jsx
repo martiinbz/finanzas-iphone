@@ -22,18 +22,9 @@ export function useDaily(p, quotes, commit, active, blocked) {
     return () => clearTimeout(id);
   }, [p, quotes, active, day, blocked]);
 }
-const unitPrice = (n) =>
+export const unitPrice = (n) =>
   (n / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 6 });
 const label = (d) => d.split('-').reverse().join('/');
-export function PriceStamp({ asset, quote }) {
-  const row = quote?.rows?.at(-1);
-  if (!row || !asset.units) return <small>Valor manual</small>;
-  return (
-    <small>
-      {label(row.date)} · {unitPrice(row.value)}/ud.
-    </small>
-  );
-}
 export function Daily({ daily = [] }) {
   const [date, set] = useState('');
   const d = daily.find((r) => r.date === date) ?? daily.at(-1);

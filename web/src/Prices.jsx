@@ -1,3 +1,4 @@
+import { unitPrice } from './Daily';
 import { supabase } from './sync';
 import React, { useEffect, useState } from 'react';
 import { lookup, series, performance } from './market';
@@ -134,7 +135,7 @@ export function QuoteDetail({ asset, quote, initial, close, edit }) {
       </div>
       {last && (
         <div className="iv-flex iv-total">
-          <strong>{euro(last.value)}</strong>
+          <strong>{unitPrice(last.value)}</strong>
           {rows.length > 1 && <Gain value={last.value} cost={rows[0].value} label="la cotización" percent />}
         </div>
       )}

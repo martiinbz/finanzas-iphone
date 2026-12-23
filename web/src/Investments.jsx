@@ -1,5 +1,5 @@
 import { proposedOrder, startBatch, transferPurchase } from './orders';
-import { Daily, PriceStamp } from './Daily';
+import { Daily } from './Daily';
 import { combinedHistory } from './daily';
 import { Positions } from './Positions.jsx';
 import React, { useEffect, useRef, useState } from 'react';
@@ -488,7 +488,7 @@ export function Investments({ ledger, commit, today, quotes }) {
             <div>
               <div className="iv-flex">
                 <h2>Inversiones</h2>
-                <small>{period === 'Máx' ? 'Desde la compra¹' : 'Mercado · ' + period}</small>
+                <small>{period === 'Máx' ? 'Desde la compra' : 'Mercado · ' + period}</small>
               </div>
               {assets.map((a, i) => (
                 <div className="iv-row" key={a.id}>
@@ -497,7 +497,6 @@ export function Investments({ ledger, commit, today, quotes }) {
                     <span>
                       {a.name}
                       <small>{euro(a.value)}</small>
-                      <PriceStamp asset={a} quote={quotes[lookup(a)]} />
                     </span>
                   </button>{' '}
                   <MarketResult
@@ -509,11 +508,6 @@ export function Investments({ ledger, commit, today, quotes }) {
                 </div>
               ))}
             </div>
-            <small>
-              {period === 'Máx'
-                ? '¹ Sin coste, Mercado muestra el cambio de cotización desde el primer dato disponible.'
-                : 'Variación del precio en el periodo. En euros se aplica a la cantidad actual o estimada. No incluye operaciones ni dividendos.'}
-            </small>
             <button onClick={() => open('record')}>Registrar valoración</button>
             <div>
               <h2>Evolución histórica</h2>
