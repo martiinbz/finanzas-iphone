@@ -59,3 +59,22 @@ test('las posiciones incompletas no producen una curva ficticia', () => {
     [7000, 7500],
   );
 });
+import { updatePositions } from '../src/positions.js';
+test('bulk update preserves existing records and disallows ambiguous mappings', () => {
+  const p = {
+    history: [{ value: 500 }],
+    assets: [
+      { name: 'Metal', id: 'a', target: 100, reserve: 75 },
+      { name: 'BTC', id: 'b', code: 'BTC' },
+    ],
+  };
+  const { next } = updatePositions(p, 'BTC;0.000023\nTEST;1,04;Metal;Nuevo');
+  assert.deepEqual(next.history, p.history);
+  assert.equal(next.assets[0].reserve, 75);
+  assert.equal(next.assets[0].units, 1.04);
+  assert.equal(next.assets[1].units, 0.000023);
+  assert.equal(p.assets[0].name, 'Metal');
+  assert.throws(() => updatePositions(p, 'BTC;2\nBTC;3'));
+  assert.throws(() => updatePositions(p, 'TEST;1;Otro'));
+  assert.throws(() => updatePositions(p, 'TEST;1;BTC'));
+});

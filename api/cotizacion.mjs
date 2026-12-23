@@ -1,6 +1,7 @@
 // Public market data only. No account IDs, positions or access tokens.
 const known = new Map([
   ['BTC', 'BTC-EUR'],
+  ['IE00B4ND3602', 'PPFB.DE'],
   ['VWCE', 'VWCE.DE'],
   ['IE00BK5BQT80', 'VWCE.DE'],
   ['EMIM', 'IS3N.DE'],

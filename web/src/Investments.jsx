@@ -1,3 +1,4 @@
+import {Positions} from './Positions.jsx'
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, Bitcoin, Globe2, Mountain, Coins, ChartColumn, Layers, Settings2 } from 'lucide-react';
 import { euro } from './core';
@@ -510,6 +511,7 @@ export function Investments({ ledger, commit, today }) {
             )}
           </>
         ))}
+      {!!assets.length && <Positions portfolio={raw} save={save}/>}
       {!!assets.length && <SheetLink p={raw} save={save} />}
       <dialog
         ref={dialog}
