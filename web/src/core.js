@@ -126,7 +126,7 @@ export function balanceSeries(ledger, dates) {
   });
 }
 export const total = balances => [...balances.values()].reduce((a,b)=>a+b,0);
-export function history(ledger,end,range) {
+export function history(ledger,end,range,liquidOnly=false) {
   if(!ledger.accounts.length) return [];
   const first=ledger.accounts.map(a=>day(a.openingDate,ledger)).reduce((a,b)=>Temporal.PlainDate.compare(a,b)<0?a:b);
   let start=range==='Todo'?first:end.subtract(range==='1S'?{days:6}:{months:{'1M':1,'6M':6,'1A':12}[range]});
@@ -135,7 +135,8 @@ export function history(ledger,end,range) {
   const step=Math.max(1,Math.ceil(start.until(end).days/365)), dates=[];
   for(let date=start;Temporal.PlainDate.compare(date,end)<0;date=date.add({days:step})) dates.push(date);
   dates.push(end);
-  return balanceSeries(ledger,dates).map((values,i)=>({date:dates[i],value:total(values)}));
+  const ids=ledger.accounts.map(a=>normalize(a.id));
+  return balanceSeries(ledger,dates).map((values,i)=>({date:dates[i],value:liquidOnly?ids.reduce((n,id)=>n+(values.get(id)??0),0):total(values)}));
 }
 export function activity(ledger,start,end,account='') {
   const sums={income:0,expense:0,categories:new Map()};

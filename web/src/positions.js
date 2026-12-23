@@ -34,8 +34,13 @@ export function updatePositions(portfolio, text) {
           '.',
       );
     const a = matches[0];
+    if (a.pending) throw Error('Confirma o descarta la orden pendiente de ' + a.name + ' antes de importar.');
     const oldCode = clean(a.code);
-    if (oldCode && oldCode !== code && !(['VWCE', 'EMIM'].includes(oldCode) && oldCode === clean(a.name.split(' ')[0])))
+    if (
+      oldCode &&
+      oldCode !== code &&
+      !(['VWCE', 'EMIM'].includes(oldCode) && oldCode === clean(a.name.split(' ')[0]))
+    )
       throw Error(a.name + ' ya tiene otro código. Revísalo en Editar activo.');
     const name = title || a.name;
     changes.push({ id: a.id, previous: a.name, name, code, units });

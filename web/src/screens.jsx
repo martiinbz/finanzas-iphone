@@ -1,3 +1,4 @@
+import {virtualID} from './portfolio';
 import React,{useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight,ChevronRight as Next,Plus,PlusCircle,Pencil,ArrowDownLeft,ArrowUpRight,ArrowLeftRight,ChartNoAxesCombined, Tag, ShoppingCart, Car, Bus, Bike, House, Heart, Cross, Book, GraduationCap, Gift, Banknote, Briefcase, Laptop, Gamepad, Plane, Luggage, Shirt, PawPrint, Leaf, Utensils, Coffee, CreditCard} from 'lucide-react';
 import {Chart} from './charts';
@@ -36,7 +37,8 @@ export function Home({setTab,ledger,today,open,balances}) {
   const periodLabels={'1S':'en la última semana','1M':'en el último mes','6M':'en los últimos 6 meses','1A':'en el último año',Todo:'desde el inicio'};
   const [historyKey,setHistoryKey]=useState(0);
   const worth=[...balances.values()].reduce((a,b)=>a+b,0);
-  const historical=history(ledger,today,range), chart=historical.map(p=>({...p,label:dateLabel(p.date),worth:p.value}));
+  const liquid=ledger.accounts.filter(a=>a.type!=='investment');
+  const historical=history({...ledger,accounts:liquid},today,range,true), chart=historical.map(p=>({...p,label:dateLabel(p.date),worth:p.value}));
   const trend=historical.length?historical.at(-1).value-historical[0].value:0;
   const spent=months(ledger,today).map(m=>({...m,label:monthLabel(m.date)}));
   const {now,before,previous,previousDay}=comparison(ledger,today,today);
@@ -45,9 +47,9 @@ export function Home({setTab,ledger,today,open,balances}) {
   return <>
     <Card className="hero-card">
       <button className="worth worth-link" onClick={()=>setTab('Cuentas')}><span>Patrimonio total · Ver cuentas ›</span><strong>{euro(worth)}</strong></button>
-      {ledger.accounts.length>0&&<>
-        <p className={'hero-change '+(trend<0?'expense':'income')}>{signed(trend)} {periodLabels[range]}</p>
-        <Chart key={historyKey} label="Evolución del patrimonio" rows={chart} series={['worth']} line variant="hero"/>
+      {liquid.length>0&&<>
+        <p className={'hero-change '+(trend<0?'expense':'income')}>{signed(trend)} {periodLabels[range]} · Sin inversiones</p>
+        <Chart key={historyKey} label="Patrimonio sin inversiones" rows={chart} series={['worth']} line variant="hero"/>
         <Segments label="Periodo del patrimonio" items={['1S','1M','6M','1A','Todo'].map(v=>[v,v])} selected={range} set={v=>{setRange(v);setHistoryKey(k=>k+1);}}/>
       </>}
     </Card>
@@ -64,12 +66,14 @@ export function Home({setTab,ledger,today,open,balances}) {
   </>;
 }
 function Metric({title,value,theme=''}) {return <div className="metric"><span>{title}</span><strong className={theme}>{euro(value)}</strong></div>;}
-export function Accounts({ledger,balances,open}) {
+export function Accounts({ledger,balances,open,linkedID,setTab,commit}) {
+  const choices=ledger.accounts.filter(a=>!a.isArchived&&a.type==='investment');
+  const accounts=linkedID===virtualID?[...ledger.accounts,{id:virtualID,name:'Cartera de inversión',type:'investment'}]:ledger.accounts;
   const [selected,setSelected]=useState(null);
   const rail=useRef(null),timer=useRef(null);
   useEffect(()=>()=>clearTimeout(timer.current),[]);
-  const account=find(ledger.accounts,selected);
-  const cards=[null,...ledger.accounts];
+  const account=find(accounts,selected);
+  const cards=[null,...accounts];
   const selectedIndex=Math.max(0,cards.indexOf(account));
   const total=[...balances.values()].reduce((sum,value)=>sum+value,0);
   const entries=ledger.entries.filter(e=>!account||same(e.accountID,account.id)||same(e.destinationAccountID,account.id)).sort((a,b)=>b.date.localeCompare(a.date));
@@ -80,7 +84,7 @@ export function Accounts({ledger,balances,open}) {
     setSelected(cards[index]?.id??null);
     node.scrollTo({left:cardOffset(node,index),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   }
-  if(!ledger.accounts.length)return <Card title="Cuentas"><p className="muted">Añade tus cuentas bancarias, efectivo o inversiones.</p><button className="primary" onClick={()=>open({type:'account'})}>Nueva cuenta</button></Card>;
+  if(!accounts.length)return <Card title="Cuentas"><p className="muted">Añade tus cuentas bancarias, efectivo o inversiones.</p><button className="primary" onClick={()=>open({type:'account'})}>Nueva cuenta</button></Card>;
   return <>
     <div className="account-rail" ref={rail} aria-label="Saldos de cuentas" onScroll={event=>{
       const node=event.currentTarget;
@@ -92,7 +96,7 @@ export function Accounts({ledger,balances,open}) {
     }}>
       {cards.map(item=><section className="account-slide worth" key={item?.id??'total'} aria-label={item?.name??'Saldo total'}>
         <span>{item?.name??'Saldo total'}</span><strong>{euro(item?balances.get(normalize(item.id))??0:total)}</strong>
-        <small>{item?(item.isArchived?'Archivada · ':'')+types[item.type]:ledger.accounts.length+' '+(ledger.accounts.length===1?'cuenta':'cuentas')}</small>
+        <small>{item?(item.isArchived?'Archivada · ':'')+(item.id===linkedID?'Cartera vinculada':types[item.type]):accounts.length+' '+(accounts.length===1?'cuenta':'cuentas')}</small>
       </section>)}
     </div>
     <div className="account-controls">
@@ -102,13 +106,15 @@ export function Accounts({ledger,balances,open}) {
       </select>
       <button className="icon" aria-label="Cuenta siguiente" disabled={selectedIndex===cards.length-1} onClick={()=>choose(selectedIndex+1)}><ChevronRight/></button>
     </div>
-    <div className="account-actions">
+    {linkedID&&<button className="link" onClick={()=>setTab('Inversiones')}>Ver cartera de inversión · {euro(balances.get(normalize(linkedID)))}</button>}
+    {linkedID&&choices.length>1&&<label>Cuenta vinculada a la cartera<select value={linkedID} onChange={e=>{const id=e.target.value;commit(book=>{book.ledger.portfolioAccountID=id}).catch(err=>alert(err.message))}}>{choices.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
+    {account?.id!==virtualID&&<div className="account-actions">
       <button disabled={!active.length||account?.isArchived} onClick={()=>open({type:'movement',account:account?.id})}><Plus size={17}/> Añadir</button>
       <button disabled={active.length<2||account?.isArchived} onClick={()=>open({type:'movement',kind:'transfer',account:account?.id})}><ArrowLeftRight size={17}/> Transferir</button>
       {account?<button onClick={()=>open({type:'account',item:account})}><Pencil size={17}/> Editar</button>:
         <button onClick={()=>open({type:'account'})}><PlusCircle size={17}/> Nueva cuenta</button>}
-    </div>
-    {account&&<button className="link" onClick={()=>open({type:'accountDetail',item:account})}>Gestionar cuenta</button>}
+    </div>}
+    {account&&account.id!==virtualID&&<button className="link" onClick={()=>open({type:'accountDetail',item:account})}>Gestionar cuenta</button>}
     <div className="heading-row"><h2>Movimientos</h2><button className="link" onClick={()=>open({type:'list',account:account?.id,allMonths:true})}>Ver todos</button></div>
     <Card>{entries.length?entries.slice(0,8).map(item=><Row key={item.id} entry={item} ledger={ledger} scope={account?.id} open={entry=>editEntry(open,entry)}/>):
       <p className="muted">Sin movimientos en esta cuenta.</p>}</Card>
@@ -168,7 +174,7 @@ export function Summary({ledger,today,open,balances,initialMonth=null}) {
   const changes=categories.map(c=>({...c,delta:c.spent-c.prior})).filter(c=>c.delta).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,5);
   const categoryRows=categories.filter(c=>c.spent>0).sort((a,b)=>b.spent-a.spent);
   const detail=c=>open({type:'list',category:c.id,account:filter,range,title:c.name});
-  let available=0,invested=0;
+  let available=0,invested=balances.get(virtualID)??0;
   for(const a of ledger.accounts) {
     const balance=balances.get(normalize(a.id))??0;
     if(a.type==='investment')invested+=balance;else available+=balance;

@@ -12,6 +12,8 @@ import {Plan} from './Planning';
 import {CSVReview} from './CSVReview';
 import {NotificationSettings,disableMonthlyPush} from './NotificationSettings';
 import './style.css';
+import {usePrices} from './Prices';
+import {portfolioBalances} from './portfolio';
 import {Investments} from './Investments';
 
 const quickPath='/nuevo-gasto';
@@ -130,7 +132,9 @@ function LedgerApp({user}) {
   }
   const ledger=state?.book.ledger;
   const today=useMemo(()=>ledger?bookToday(ledger):null,[ledger,active]);
-  const balances=useMemo(()=>ledger?balanceSeries(ledger,[today])[0]:null,[ledger,today]);
+  const quotes=usePrices(ledger?.investments?.assets??[]);
+  const base=useMemo(()=>ledger?balanceSeries(ledger,[today])[0]:null,[ledger,today]);
+  const {balances,linkedID}=portfolioBalances(ledger,base,quotes);
   if(!ledger)return <main className="auth"><h1>Finanzas</h1><p role="status">{status}</p><button onClick={runSync}>Reintentar</button><button onClick={signOut}>Cerrar sesión</button></main>;
   if(state.conflict)return <main className="auth"><Card title="El libro cambió en otro dispositivo">
     <p>Exporta tu copia local si quieres conservar ambas versiones.</p><button onClick={()=>download('Finanzas-copia-local.json',JSON.stringify(state.book,null,2),'application/json')}>Exportar copia local</button>
@@ -139,7 +143,7 @@ function LedgerApp({user}) {
       try{setState(await resolve(owner,local));runSync();}catch(e){setNotice(e.message);}
     }}>{text}</button>)}</div>{notice&&<p role="alert">{notice}</p>}
   </Card></main>;
-  const props={commit,setTab,ledger,today,open,balances,initialMonth:reportMonth?monthStart(reportMonth+'-01'):null};
+  const props={quotes,linkedID,commit,setTab,ledger,today,open,balances,initialMonth:reportMonth?monthStart(reportMonth+'-01'):null};
   const Screen={Inicio:Home,Inversiones:Investments,Cuentas:Accounts,Plan,Resumen:Summary}[tab];
   const titles={movement:panel?.quick?'Nuevo gasto rápido':panel?.item?'Editar movimiento':'Nuevo movimiento',account:panel?.item?'Editar cuenta':'Nueva cuenta',accountDetail:panel?.item?.name,category:panel?.item?'Editar categoría':'Nueva categoría',budget:'Presupuesto mensual',goal:panel?.item?'Editar meta':'Nueva meta',monthlyGoal:'Meta de ahorro mensual',csv:'Importar movimientos CSV',settings:'Ajustes',categories:'Categorías',list:panel?.title??'Movimientos'};
   return <div className="shell">
@@ -158,7 +162,7 @@ function LedgerApp({user}) {
          {['expense','income'].map(kind=><Card key={kind} title={kind==='expense'?'Gastos':'Ingresos'}>{ledger.categories.filter(c=>c.kind===kind).map(c=><button className="row" key={c.id} onClick={()=>open({type:'category',item:c,returnTo:panel})}><Icon icon={c.icon}/>{c.name}</button>)}</Card>)}</>:
        panel.type==='list'?<MovementList key={panel.category??'all'} {...{panel,ledger,today,open}}/>:
        panel.type==='csv'?<CSVReview {...{ledger,commit,close}}/>:
-       <Editor key={panel.type+':'+(panel.item?.id??'new')+':'+(panel.kind??'')} {...{panel,ledger,today,commit,open,close,balances,showSaved}}/>}
+       <Editor key={panel.type+':'+(panel.item?.id??'new')+':'+(panel.kind??'')} {...{panel,ledger,today,commit,open,close,balances,showSaved,linkedID,setTab}}/>}
     </Sheet>}
   </div>;
 }

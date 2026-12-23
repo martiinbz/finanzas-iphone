@@ -65,7 +65,8 @@ export function parseTables(data) {
   return check({ assets, history, budget: amount(rows[2][0]?.[0]) });
 }
 // Public OAuth client registered for this deployment only.
-export const clientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID ||
+export const clientId =
+  import.meta.env?.VITE_GOOGLE_CLIENT_ID ||
   (globalThis.location?.origin === 'https://finanzas-martiinbz.vercel.app'
     ? '527182319670-fd84e8h0ult04hhfa76b4tdl1hs0m1jr.apps.googleusercontent.com'
     : '');
@@ -154,7 +155,19 @@ export async function synchronizeSheet(p, token) {
           'Ambas copias cambiaron. Revisa las diferencias antes de sincronizar. No se ha sobrescrito nada.',
         );
       const next = parseTables(remote);
-      return { ...next, sheet: { id, hash: remoteHash } };
+      // A sheet edit must not erase app-only order state or reserve scheduling.
+      for (const a of next.assets) {
+        const previous = p.assets.find((old) => old.id === a.id);
+        if (previous) Object.assign(a, { ...previous, ...a });
+      }
+      if (
+        p.assets.some(
+          (a) =>
+            a.pending && !next.assets.some((n) => n.id === a.id && n.code === a.code && n.units === a.units),
+        )
+      )
+        throw Error('Resuelve primero la orden pendiente en la app antes de cambiar sus unidades en Sheets.');
+      return { ...p, ...next, sheet: { id, hash: remoteHash } };
     }
     if (hash === remoteHash) return p;
   }

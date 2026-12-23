@@ -5,7 +5,7 @@ import {icons,kinds,types,euro,money,day,instant,normalize,upsert,dateLabel} fro
 const uuid=()=>crypto.randomUUID();
 const inputMoney=cents=>cents==null?'':String(cents/100);
 const label=(title,field)=><label>{title}{field}</label>;
-export function Editor({panel,ledger,today,commit,open,close,balances,showSaved}) {
+export function Editor({panel,ledger,today,commit,open,close,balances,showSaved,linkedID,setTab}) {
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [kind,setKind]=useState(panel.item?.kind??panel.kind??'expense');
@@ -71,7 +71,7 @@ export function Editor({panel,ledger,today,commit,open,close,balances,showSaved}
     content=<><div className="worth"><span>SALDO ACTUAL</span><strong>{euro(balances.get(normalize(item.id))??0)}</strong></div>
       <p>Saldo inicial {euro(account.initialBalance)} · {dateLabel(day(account.openingDate,ledger))}</p>
       <div className="actions"><button onClick={()=>open({type:'account',item:account})}>Editar cuenta</button>
-      {!account.isArchived&&<button onClick={()=>open({type:'movement',kind:'valuation',account:account.id})}>Registrar valoración</button>}
+      {account.id===linkedID?<button onClick={()=>{close();setTab('Inversiones')}}>Ver cartera vinculada</button>:!account.isArchived&&<button onClick={()=>open({type:'movement',kind:'valuation',account:account.id})}>Registrar valoración</button>}
       <button disabled={busy} onClick={()=>save(book=>{book.ledger.accounts=upsert(book.ledger.accounts,{...account,isArchived:!account.isArchived});},()=>{})}>{account.isArchived?'Reactivar':'Archivar'}</button>
       {!entries.length&&remove('cuenta',book=>{book.ledger.accounts=book.ledger.accounts.filter(a=>!same(a.id,account.id));})}</div>
       <h2>Movimientos</h2>{entries.map(e=><Row key={e.id} entry={e} ledger={ledger} open={entry=>open({type:'movement',item:entry})}/>)}</>;

@@ -8,14 +8,20 @@ export function usePrices(assets) {
   const keys = JSON.stringify([...new Set(assets.map(lookup).filter(Boolean))]);
   useEffect(() => {
     const controller = new AbortController();
+    let last = 0,
+      busy = false;
     const refresh = async () => {
-      if (document.hidden) return;
+      if (document.hidden || !navigator.onLine || busy || Date.now() - last < 60000) return;
+      last = Date.now();
+      busy = true;
       for (const code of JSON.parse(keys)) {
         if (controller.signal.aborted) return;
         let quote;
         try {
           const res = await fetch('/api/cotizacion?code=' + encodeURIComponent(code), {
-            signal: controller.signal,
+            signal: AbortSignal.any
+              ? AbortSignal.any([controller.signal, AbortSignal.timeout(14000)])
+              : controller.signal,
           });
           quote = await res.json();
           if (!res.ok || !quote.rows?.length) throw Error(quote.error || 'Sin cotización');
@@ -23,12 +29,23 @@ export function usePrices(assets) {
           if (controller.signal.aborted) return;
           quote = { error: 'Sin precio en EUR. Revisa el identificador o el símbolo de mercado.' };
         }
-        set((old) => ({ ...old, [code]: quote }));
+        if (!controller.signal.aborted)
+          set((old) => ({
+            ...old,
+            [code]: quote.error && old[code]?.rows ? { ...old[code], stale: true } : quote,
+          }));
       }
+      busy = false;
     };
     refresh();
-    const timer = setInterval(refresh, 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('pageshow', refresh);
+    const timer = setInterval(refresh, 5 * 60 * 1000);
     return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('pageshow', refresh);
       clearInterval(timer);
       controller.abort();
     };
