@@ -51,28 +51,10 @@ export function Reserve({ asset: a, amount, month, quotes, change, edit }) {
     </section>
   );
 }
-export function OrderFields({ asset: a, today, input, plan, price, last }) {
+export function OrderFields({ asset: a, today, input, last }) {
   const [quantity, setQuantity] = useState(''),
     [paid, setPaid] = useState(String((a.pending?.amount ?? 0) / 100));
-  if (!a.pending)
-    return (
-      <>
-        <b>{a.name}</b>
-        {input(
-          'orderAmount',
-          'Importe solicitado (€)',
-          whole(a) && price ? Math.floor(a.reserve / price) * price || plan : plan,
-        )}
-        <label>
-          Fecha de la orden
-          <input type="date" name="date" required max={today} defaultValue={today} />
-        </label>
-        <small>
-          Registra la orden después de enviarla al bróker. El saldo y las unidades no cambian hasta que
-          confirmes la ejecución.
-        </small>
-      </>
-    );
+  if (!a.pending) return null;
   return (
     <>
       <b>

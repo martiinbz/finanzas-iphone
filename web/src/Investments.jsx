@@ -1,9 +1,10 @@
+import { proposedOrder, startBatch, transferPurchase } from './orders';
 import { Daily, PriceStamp } from './Daily';
 import { combinedHistory } from './daily';
 import { Positions } from './Positions.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Reserve, OrderFields, PlanFields, ValuationFields } from './OrderPanel';
-import { whole, unitPrice, settle, periodResult, accrue } from './portfolio';
+import { whole, settle, periodResult, accrue } from './portfolio';
 import { X, Plus, Bitcoin, Globe2, Mountain, Coins, ChartColumn, Layers, Settings2 } from 'lucide-react';
 import { euro } from './core';
 import { amount, balance, check, distribute, empty, sum, windowRows } from './investments';
@@ -154,8 +155,8 @@ function SheetLink({ p, save }) {
       {configured ? (
         <>
           <p>
-            Al conectar se sincroniza cada minuto mientras estás en Inversiones. Solo edita los valores de la
-            hoja de Finanzas.
+            Al conectar se sincroniza cada minuto mientras estás en Inversiones. La pestaña Compras · Finanzas
+            se genera desde la app. Edita las compras solo en la app.
           </p>
           <button
             onClick={async () => {
@@ -231,7 +232,7 @@ export function Investments({ ledger, commit, today, quotes }) {
     last = rows.at(-1),
     total = balance(p),
     plan = distribute(p);
-  const [second, page] = useState(false),
+  const [second, page] = useState(new URLSearchParams(location.search).has('aportaciones')),
     [period, range] = useState('Máx'),
     [edit, setEdit] = useState(null),
     [error, fail] = useState('');
@@ -241,11 +242,12 @@ export function Investments({ ledger, commit, today, quotes }) {
     setEdit({ kind, i, base: JSON.stringify(raw) });
     if (!dialog.current.open) dialog.current.showModal();
   };
-  async function save(next) {
+  async function save(next, source) {
     check(next);
     await commit((book) => {
       if (JSON.stringify(book.ledger.investments ?? empty()) !== JSON.stringify(raw))
         throw Error('La cartera cambió. Vuelve a abrir la edición.');
+      if (source) transferPurchase(book.ledger, next.purchases.at(-1), source);
       book.ledger.investments = next;
     });
   }
@@ -295,23 +297,29 @@ export function Investments({ ledger, commit, today, quotes }) {
         get = (k) => String(data.get(k) ?? '').trim(),
         n = (k) => amount(get(k));
       const next = structuredClone(raw);
-      if (edit.kind === 'order') {
+      let source;
+      if (edit.kind === 'batch') {
+        startBatch(
+          next,
+          assets.map((_, i) => n('amount' + i)),
+          get('date'),
+        );
+        next.transferSource = data.has('move') ? get('source') : '';
+      } else if (edit.kind === 'order') {
         const target = next.assets[edit.i];
-        if (!target.pending) {
-          if (!n('orderAmount')) throw Error('Indica el importe solicitado.');
-          target.pending = { amount: n('orderAmount'), date: get('date') };
-        } else {
-          next.assets.forEach((v, i) => (v.value = assets[i].value));
-          settle(
-            next,
-            target.id,
-            get('date'),
-            Number(get('quantity')),
-            n('spent'),
-            data.has('useReserve'),
-            last ? 0 : n('priorPaid'),
-          );
-        }
+        source = data.has('move') ? get('source') : '';
+        next.transferSource = source;
+        next.assets.forEach((v, i) => (v.value = assets[i].value));
+        settle(
+          next,
+          target.id,
+          get('date'),
+          Number(get('quantity')),
+          n('spent'),
+          data.has('useReserve'),
+          last ? 0 : n('priorPaid'),
+          quotes,
+        );
       } else if (edit.kind === 'plan') {
         next.budget = n('budget');
         next.assets.forEach((a, i) => (a.target = n('t' + i)));
@@ -347,7 +355,7 @@ export function Investments({ ledger, commit, today, quotes }) {
           throw Error('Resuelve primero la orden pendiente.');
         next.assets[edit.i] = a;
       }
-      await save(next);
+      await save(next, source);
       dialog.current.close();
     } catch (err) {
       fail(err.message);
@@ -574,20 +582,30 @@ export function Investments({ ledger, commit, today, quotes }) {
             </div>
             <section className="card">
               <h2>Compras</h2>
-              <small>Anota la orden ahora y confirma las unidades cuando el bróker la liquide.</small>
-              {assets.map((a, i) => (
-                <div className="iv-flex" key={a.id}>
-                  <div>
-                    {a.name}
-                    {a.pending && (
-                      <small style={{ display: 'block' }}>Pendiente · {euro(a.pending.amount)}</small>
-                    )}
-                  </div>
-                  <button onClick={() => open('order', i)}>
-                    {a.pending ? 'Confirmar compra' : 'Anotar orden'}
+              {assets.some((a) => a.pending) ? (
+                <>
+                  <small>Confirma cada compra cuando el bróker te indique las participaciones.</small>
+                  {assets.map(
+                    (a, i) =>
+                      a.pending && (
+                        <div className="iv-flex" key={a.id}>
+                          <div>
+                            {a.name}
+                            <small style={{ display: 'block' }}>Pendiente · {euro(a.pending.amount)}</small>
+                          </div>
+                          <button onClick={() => open('order', i)}>Confirmar compra</button>
+                        </div>
+                      ),
+                  )}
+                </>
+              ) : (
+                <>
+                  <small>Una orden para todos los activos. Revisa los importes antes de anotarla.</small>
+                  <button className="primary" onClick={() => open('batch')}>
+                    Anotar orden
                   </button>
-                </div>
-              ))}
+                </>
+              )}
             </section>
             {!!raw.purchases?.length && (
               <details className="card">
@@ -601,7 +619,10 @@ export function Investments({ ledger, commit, today, quotes }) {
                       <small>
                         {dateText(entry.date)} ·{' '}
                         {entry.quantity.toLocaleString('es-ES', { maximumFractionDigits: 12 })} uds. ·{' '}
-                        {euro(entry.spent / entry.quantity)}/ud.
+                        {(entry.spent / 100 / entry.quantity).toLocaleString('es-ES', {
+                          maximumFractionDigits: 8,
+                        })}{' '}
+                        €/ud.
                       </small>
                     </p>
                   </div>
@@ -652,7 +673,8 @@ export function Investments({ ledger, commit, today, quotes }) {
               <h2>
                 {
                   {
-                    order: a?.pending ? 'Confirmar compra' : 'Anotar orden',
+                    batch: 'Anotar orden',
+                    order: 'Confirmar compra',
                     plan: 'Plan mensual',
                     record: 'Actualizar cartera',
                     asset: a ? 'Editar activo' : 'Nuevo activo',
@@ -669,16 +691,29 @@ export function Investments({ ledger, commit, today, quotes }) {
               </button>
             </div>
             <div className="sheet-body">
-              {edit.kind === 'order' ? (
+              {edit.kind === 'batch' ? (
                 <>
-                  <OrderFields
-                    asset={a}
-                    today={today.toString()}
-                    last={last}
-                    input={input}
-                    plan={plan?.[edit.i]}
-                    price={unitPrice(a, quotes)}
-                  />
+                  <label>
+                    Fecha de la orden
+                    <input
+                      type="date"
+                      name="date"
+                      required
+                      max={today.toString()}
+                      defaultValue={today.toString()}
+                    />
+                  </label>
+                  <small>
+                    Deja a cero los activos que no compras. Solo se registra la orden, sin enviar nada al
+                    bróker.
+                  </small>
+                  <BatchAmounts assets={assets} plan={plan} quotes={quotes} />
+                  <Funding ledger={ledger} />
+                </>
+              ) : edit.kind === 'order' ? (
+                <>
+                  <OrderFields asset={a} today={today.toString()} last={last} input={input} />
+                  <Funding ledger={ledger} />
                   {a.pending && (
                     <button
                       type="button"
@@ -763,18 +798,80 @@ export function Investments({ ledger, commit, today, quotes }) {
                 Cancelar
               </button>
               <button className="primary">
-                {edit.kind === 'order'
-                  ? a.pending
-                    ? 'Confirmar'
-                    : 'Anotar'
-                  : edit.kind === 'record'
-                    ? 'Guardar valoración'
-                    : 'Guardar'}
+                {{ order: 'Confirmar', batch: 'Anotar orden', record: 'Guardar valoración' }[edit.kind] ||
+                  'Guardar'}
               </button>
             </footer>
           </form>
         )}
       </dialog>
     </section>
+  );
+}
+
+function Funding({ ledger }) {
+  const banks = ledger.accounts.filter((a) => a.type === 'bank' && !a.isArchived);
+  const saved = ledger.investments?.transferSource;
+  const [move, setMove] = useState(!!saved);
+  return (
+    <>
+      <label className="iv-check">
+        <input type="checkbox" name="move" checked={move} onChange={(e) => setMove(e.target.checked)} />
+        Descontar de mi cuenta al confirmar
+      </label>
+      {move && (
+        <label>
+          Cuenta de origen
+          <select
+            name="source"
+            required
+            defaultValue={banks.some((a) => a.id === saved) ? saved : banks.length === 1 ? banks[0].id : ''}
+          >
+            <option value="">Selecciona una cuenta</option>
+            {banks.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <small>
+        {move
+          ? banks.length
+            ? 'Se registrará una transferencia interna, sin gasto mensual. No se envía dinero al banco.'
+            : 'Añade una cuenta bancaria en Cuentas o desmarca la opción.'
+          : 'Solo se actualizará la inversión. Tu saldo bancario no cambiará.'}
+      </small>
+    </>
+  );
+}
+
+function BatchAmounts({ assets, plan, quotes }) {
+  const [values, setValues] = useState(() =>
+    assets.map((a, i) => String(proposedOrder(a, plan?.[i], quotes) / 100)),
+  );
+  return (
+    <div className="iv-inputs">
+      {assets.map((a, i) => (
+        <label key={a.id}>
+          {a.name} (€)
+          <input
+            type="number"
+            step=".01"
+            inputMode="decimal"
+            min="0"
+            required
+            name={'amount' + i}
+            value={values[i]}
+            onChange={(e) => setValues(values.map((v, j) => (j === i ? e.target.value : v)))}
+          />
+        </label>
+      ))}
+      <div className="iv-flex">
+        <b>Total solicitado</b>
+        <b>{euro(sum(values.map((v) => Math.round(Number(v) * 100))))}</b>
+      </div>
+    </div>
   );
 }

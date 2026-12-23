@@ -1,3 +1,4 @@
+import { supabase } from './sync';
 import React, { useEffect, useState } from 'react';
 import { lookup, series, performance } from './market';
 import { Graph, Gain } from './Investments';
@@ -8,32 +9,65 @@ export function usePrices(assets) {
   const keys = JSON.stringify([...new Set(assets.map(lookup).filter(Boolean))]);
   useEffect(() => {
     const controller = new AbortController();
+    const checked = new Map();
     let last = 0,
       busy = false;
-    const refresh = async () => {
-      if (document.hidden || !navigator.onLine || busy || Date.now() - last < 60000) return;
+    const codes = JSON.parse(keys);
+    let cached = {};
+    const refresh = async (event) => {
+      if (document.hidden || !navigator.onLine || busy || Date.now() - last < (event ? 10000 : 55000)) return;
       last = Date.now();
       busy = true;
-      for (const code of JSON.parse(keys)) {
-        if (controller.signal.aborted) return;
-        let quote;
-        try {
-          const res = await fetch('/api/cotizacion?code=' + encodeURIComponent(code), {
-            signal: AbortSignal.any
-              ? AbortSignal.any([controller.signal, AbortSignal.timeout(14000)])
-              : controller.signal,
-          });
-          quote = await res.json();
-          if (!res.ok || !quote.rows?.length) throw Error(quote.error || 'Sin cotización');
-        } catch (err) {
-          if (controller.signal.aborted) return;
-          quote = { error: 'Sin precio en EUR. Revisa el identificador o el símbolo de mercado.' };
-        }
-        if (!controller.signal.aborted)
-          set((old) => ({
-            ...old,
-            [code]: quote.error && old[code]?.rows ? { ...old[code], stale: true } : quote,
-          }));
+      if (codes.length && !checked.size) {
+        const { data } = await Promise.resolve(
+          supabase.rpc('finance_market_prices').abortSignal(AbortSignal.timeout(3500)),
+        ).catch(() => ({}));
+        cached = data ?? {};
+      }
+      for (let i = 0; i < codes.length; i += 5) {
+        await Promise.all(
+          codes.slice(i, i + 5).map(async (code) => {
+            const interval = /^BTC(-EUR)?$/.test(code)
+              ? 1
+              : ['IE00B4ND3602', 'PPFB.DE'].includes(code)
+                ? 5
+                : 30;
+            if (!event && Date.now() - (checked.get(code) || 0) < interval * 60000 - 5000) return;
+            if (controller.signal.aborted) return;
+            let quote;
+            try {
+              const res = await fetch('/api/cotizacion?code=' + encodeURIComponent(code), {
+                signal: AbortSignal.any
+                  ? AbortSignal.any([controller.signal, AbortSignal.timeout(14000)])
+                  : controller.signal,
+              });
+              quote = await res.json();
+              if (!res.ok || !quote.rows?.length) throw Error(quote.error || 'Sin cotización');
+              checked.set(code, Date.now());
+            } catch (err) {
+              if (controller.signal.aborted) return;
+              quote = { error: 'Sin precio en EUR. Revisa el identificador o el símbolo de mercado.' };
+            }
+            if (controller.signal.aborted) return;
+            set((old) => {
+              const prior = old[code];
+              const backup = cached[code];
+              let next = quote.error && prior?.rows ? { ...prior, stale: true } : quote;
+              if (prior?.rows && quote.rows && prior.rows[0].date < quote.rows[0].date) {
+                next = {
+                  ...quote,
+                  rows: [...prior.rows.filter((r) => r.date < quote.rows[0].date), ...quote.rows],
+                };
+              }
+              const previous = prior?.rows?.at(-1);
+              const best = backup && (!previous || backup.date > previous.date) ? backup : previous;
+              if (best && (!next.rows?.length || best.date > next.rows.at(-1).date)) {
+                next = { ...next, rows: [...(next.rows ?? []), best], stale: true };
+              }
+              return { ...old, [code]: next };
+            });
+          }),
+        );
       }
       busy = false;
     };
@@ -41,7 +75,7 @@ export function usePrices(assets) {
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('online', refresh);
     window.addEventListener('pageshow', refresh);
-    const timer = setInterval(refresh, 5 * 60 * 1000);
+    const timer = setInterval(refresh, 60000);
     return () => {
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('online', refresh);
@@ -134,7 +168,7 @@ export function QuoteDetail({ asset, quote, initial, close, edit }) {
         {quote?.rows && (
           <p>
             <small>
-              {quote.name} · {quote.symbol} · EUR · Yahoo Finance · {last?.date}
+              {quote.name} · {quote.symbol} · EUR · {last?.provider || 'Yahoo Finance'} · {last?.date}
             </small>
           </p>
         )}

@@ -67,7 +67,7 @@ function LedgerApp({user}) {
   const owner=normalize(user.id);
   const requestedMonth=new URLSearchParams(location.search).get('resumen');
   const reportMonth=/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth??'')?requestedMonth:null;
-  const [state,setState]=useState(null),[status,setStatus]=useState('Descargando tu libro…'),[tab,setTab]=useState(reportMonth?'Resumen':'Inicio');
+  const [state,setState]=useState(null),[status,setStatus]=useState('Descargando tu libro…'),[tab,setTab]=useState(reportMonth?'Resumen':new URLSearchParams(location.search).has('aportaciones')?'Inversiones':'Inicio');
   const [panel,setPanel]=useState(location.pathname===quickPath?{type:'movement',quick:true}:null);
   const [closing,setClosing]=useState(false),[saved,setSaved]=useState('');
   const [notice,setNotice]=useState('');

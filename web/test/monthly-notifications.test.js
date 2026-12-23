@@ -88,6 +88,7 @@ test('database isolates subscriptions and permits only one claim per device and 
       create table public.finance_snapshots(user_id uuid primary key, payload jsonb not null);
     `);
     await db.exec(await readFile(new URL('../../supabase/migrations/202611300002_monthly_push.sql',import.meta.url),'utf8'));
+    await db.exec(await readFile(new URL('../../supabase/migrations/202612230002_invest_reminders.sql',import.meta.url),'utf8'));
     const owner=crypto.randomUUID(), stranger=crypto.randomUUID(), firstClaim=crypto.randomUUID(), secondClaim=crypto.randomUUID();
     const endpoint='https://web.push.apple.com/mock', secret='ab'.repeat(32);
     await db.query('insert into auth.users values ($1),($2)',[owner,stranger]);
@@ -111,6 +112,12 @@ test('database isolates subscriptions and permits only one claim per device and 
     assert.equal((await job('claim',firstClaim)).endpoint,endpoint);
     assert.equal(await job('claim',secondClaim),null);
     await job('sent',firstClaim);
+    const invest=(action,day)=>db.query('select public.finance_investment_push_job($1,$2,$3,$4,null,$5) as r',[secret,action,id,day,secondClaim]).then(res=>res.rows[0].r);
+    assert.ok(await invest('claim','2026-11-26'));
+    await invest('sent','2026-11-26');
+    assert.equal(await invest('claim','2026-11-26'),null);
+    assert.ok(await invest('claim','2026-11-30'));
+    await invest('sent','2026-11-30');
     assert.equal(await job('claim',secondClaim),null);
   }finally{
     await db.close();

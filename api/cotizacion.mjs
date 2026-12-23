@@ -1,6 +1,10 @@
+import { additional, combine } from '../web/server/liveQuotes.js';
 // Public market data only. No account IDs, positions or access tokens.
 const known = new Map([
   ['BTC', 'BTC-EUR'],
+  ['IE00BYX5NX33', '0P0001CLDK.F'],
+  ['IE00B42W4L06', '0P0000XR9M.F'],
+  ['IE000QAZP7L2', '0P0001XF3Z.F'],
   ['IE00B4ND3602', 'PPFB.DE'],
   ['VWCE', 'VWCE.DE'],
   ['IE00BK5BQT80', 'VWCE.DE'],
@@ -16,7 +20,7 @@ async function yahoo(path, signal) {
   if (!res.ok) throw Error('Datos de mercado no disponibles');
   return res.json();
 }
-export async function quote(code, signal) {
+async function history(code, signal, short) {
   let candidates = [known.get(code) ?? code];
   if (!known.has(code) && /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(code)) {
     const data = await yahoo('v1/finance/search?q=' + code + '&quotesCount=20&newsCount=0', signal);
@@ -33,7 +37,9 @@ export async function quote(code, signal) {
   for (const symbol of candidates.slice(0, 4)) {
     const end = Math.floor(Date.now() / 1000);
     const data = await yahoo(
-      'v8/finance/chart/' + symbol + '?period1=0&period2=' + end + '&interval=1d',
+      'v8/finance/chart/' +
+        symbol +
+        (short ? '?range=5d&interval=1d' : '?period1=0&period2=' + end + '&interval=1d'),
       signal,
     ).catch(() => null);
     const item = data?.chart?.result?.[0];
@@ -56,17 +62,27 @@ export async function quote(code, signal) {
   }
   return null;
 }
+export async function quote(code, signal, short = false) {
+  const [base, extra] = await Promise.all([
+    history(code, signal, short).catch(() => null),
+    additional(code, signal),
+  ]);
+  return combine(base, extra, code);
+}
 export default async function handler(req, res) {
   const code = req.query?.code;
   if (req.method !== 'GET' || typeof code !== 'string' || !valid.test(code))
     return res.status(400).json({ error: 'ISIN o símbolo no válido.' });
   try {
-    const result = await quote(code, AbortSignal.timeout(8500));
+    const short = req.query.latest === '1';
+    const result = await quote(code, AbortSignal.timeout(8500), short);
     if (!result)
       return res
         .status(404)
         .json({ error: 'Sin cotización en EUR. Revisa el ISIN o indica el símbolo de mercado.' });
-    res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=240, stale-while-revalidate=60');
+    const ttl = code.startsWith('BTC') ? 45 : code === 'IE00B4ND3602' || code === 'PPFB.DE' ? 240 : 1500;
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=' + ttl);
+    if (short) return res.status(200).json({ code, currency: result.currency, ...result.rows.at(-1) });
     return res.status(200).json(result);
   } catch {
     return res.status(503).json({ error: 'Cotización temporalmente no disponible.' });

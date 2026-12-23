@@ -70,8 +70,8 @@ export function NotificationSettings(){
       setBusy(false);
     }
   }
-  return <Card title="Aviso de cierre mensual">
-    <p className="muted">Recibe el gasto, el ahorro y el resultado de tu meta al cerrar el mes.</p>
+  return <Card title="Avisos mensuales">
+    <p className="muted">Recibe el gasto, el ahorro y el resultado de tu meta al cerrar el mes. Si tienes cartera, te recordaremos invertir el día 26 y el último día del mes salvo que ya hayas anotado una orden o compra ese mes.</p>
     {!supported?<p className="muted caption">En iPhone, abre Finanzas desde su icono en la pantalla de inicio para activar el aviso.</p>:
       <button disabled={!ready||busy} onClick={toggle}>{active?'Desactivar aviso mensual':'Activar aviso mensual'}</button>}
     {active&&<small role="status">Activado en este dispositivo</small>}

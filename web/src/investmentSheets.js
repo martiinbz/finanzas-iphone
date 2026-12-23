@@ -120,6 +120,18 @@ export async function synchronizeSheet(p, token) {
   const local = tables(p),
     hash = await fingerprint(local),
     baseHash = await fingerprint(tables({ ...p, daily: [] }));
+  const purchases = (p.purchases ?? []).map((x) => [
+    x.date,
+    x.name || p.assets.find((a) => a.id === x.assetID)?.name || x.assetID,
+    x.code || '',
+    x.spent / 100,
+    x.quantity,
+    x.spent / 100 / x.quantity,
+    x.order.date,
+    x.transferID ? 'Sí' : 'No',
+  ]);
+  const purchaseHash = purchases.length ? await fingerprint(purchases) : undefined;
+  let purchaseTab = p.sheet?.purchaseTab;
   let id = p.sheet?.id;
   if (!id) {
     const created = await api('', {
@@ -159,8 +171,10 @@ export async function synchronizeSheet(p, token) {
       const next = parseTables(remote);
       // Preserve source metadata. A changed row in Sheets is an explicit manual correction.
       const generated = new Map((p.daily ?? []).map((r) => [r.date, r]));
-      const manual = new Set(p.history.map((r) => r.date));
+      const manual = new Map(p.history.map((r) => [r.date,r]));
       next.history = next.history.filter((r) => {
+        const saved = manual.get(r.date);
+        if (saved?.purchase && saved.value===r.value && saved.paid===r.paid) r.purchase=true;
         const old = generated.get(r.date);
         return !old || manual.has(r.date) || old.value !== r.value || old.paid !== r.paid;
       });
@@ -176,17 +190,56 @@ export async function synchronizeSheet(p, token) {
         )
       )
         throw Error('Resuelve primero la orden pendiente en la app antes de cambiar sus unidades en Sheets.');
-      return { ...p, ...next, sheet: { id, hash: remoteHash, baseHash: await fingerprint(tables(next)) } };
+      return {
+        ...p,
+        ...next,
+        sheet: { ...p.sheet, id, hash: remoteHash, baseHash: await fingerprint(tables(next)) },
+      };
     }
-    if (hash === remoteHash) return p;
+    if (hash === remoteHash && purchaseHash === p.sheet.purchaseHash) return p;
   }
   // A single atomic batch expands the grid and only writes the managed columns.
   const metadata = await api('/' + id + '?fields=sheets(properties(sheetId,title,gridProperties(rowCount)))');
   const requests = [];
+  const properties = metadata.sheets.map((s) => s.properties);
+  if (purchases.length) {
+    // Separate output-only tab. Never adopt an existing user sheet by title.
+    let tab = properties.find((s) => s.sheetId === purchaseTab && s.title === 'Compras · Finanzas');
+    if (!tab) {
+      if (properties.some((s) => s.title === 'Compras · Finanzas'))
+        throw Error('Ya existe una pestaña Compras · Finanzas. Renómbrala para conservarla.');
+      purchaseTab = 1;
+      while (properties.some((s) => s.sheetId === purchaseTab)) purchaseTab++;
+      tab = {
+        sheetId: purchaseTab,
+        title: 'Compras · Finanzas',
+        gridProperties: {
+          rowCount: Math.max(1000, purchases.length + 20),
+          columnCount: 10,
+          frozenRowCount: 1,
+        },
+      };
+      requests.push({ addSheet: { properties: tab } });
+    }
+    properties.push(tab);
+    local.push([
+      [
+        'Ejecución',
+        'Activo',
+        'ISIN o símbolo',
+        'Importe EUR',
+        'Unidades',
+        'Precio EUR',
+        'Orden',
+        'Transferencia',
+      ],
+      ...purchases,
+    ]);
+  }
   local.forEach((rows, i) => {
-    const { sheetId, gridProperties } = metadata.sheets.find(
-      (s) => s.properties.title === tabs[i],
-    ).properties;
+    const { sheetId, gridProperties } = properties.find((s) =>
+      i === 3 ? s.sheetId === purchaseTab : s.title === tabs[i],
+    );
     const size = Math.max(gridProperties.rowCount, rows.length + 10);
     if (size > gridProperties.rowCount)
       requests.push({
@@ -199,7 +252,7 @@ export async function synchronizeSheet(p, token) {
           startRowIndex: 0,
           endRowIndex: size,
           startColumnIndex: 0,
-          endColumnIndex: headers[i].length,
+          endColumnIndex: rows[0].length,
         },
         fields: 'userEnteredValue',
         rows: rows.map((row) => ({
@@ -211,5 +264,5 @@ export async function synchronizeSheet(p, token) {
     });
   });
   await api('/' + id + ':batchUpdate', { requests });
-  return { ...p, sheet: { id, hash, baseHash } };
+  return { ...p, sheet: { id, hash, baseHash, ...(purchases.length ? { purchaseTab, purchaseHash } : {}) } };
 }

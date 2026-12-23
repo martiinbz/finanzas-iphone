@@ -13,7 +13,8 @@ export default async function handler(req,res) {
   }
   try {
     const result=await dispatchMonthly(config);
-    return res.status(result.failed?503:200).json(result);
+    const reminders=await dispatchMonthly(config,{invest:true});
+    return res.status(result.failed||reminders.failed?503:200).json({...result,reminders});
   } catch {
     return res.status(503).json({error:'No se pudo procesar el resumen mensual.'});
   }

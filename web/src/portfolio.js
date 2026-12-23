@@ -46,14 +46,15 @@ export function accrue(a, month, amount) {
   if (!whole(a) || !a.autoReserve || a.reserveMonth >= month || !amount) return a;
   return { ...a, reserve: a.reserve + amount, reserveMonth: month, reserveAdded: amount };
 }
-export function settle(p, id, date, quantity, spent, fromReserve, priorPaid = 0) {
+export function settle(p, id, date, quantity, spent, fromReserve, priorPaid = 0, quotes = {}) {
   const a = p.assets.find((a) => a.id === id);
   if (!a?.pending) throw Error('Esta orden ya no está pendiente.');
   if (!Number.isFinite(quantity) || quantity <= 0 || (whole(a) && !Number.isInteger(quantity)) || !spent)
     throw Error('Revisa la cantidad y el importe ejecutado.');
   const last = p.history.at(-1);
-  if (date < a.pending.date || date < last?.date)
-    throw Error('La ejecución debe ser posterior o igual a la orden y a la última valoración.');
+  if (p.history.length && date < p.history[0].date && !p.purchases?.length)
+    throw Error('La ejecución es anterior al inicio del historial.');
+  if (date < a.pending.date) throw Error('La ejecución debe ser posterior o igual a la orden.');
   if (fromReserve && spent > a.reserve)
     throw Error('El importe supera la reserva. Revisa el importe o actualiza la reserva.');
   if (!a.units && a.value > 0)
@@ -61,10 +62,54 @@ export function settle(p, id, date, quantity, spent, fromReserve, priorPaid = 0)
   if (fromReserve) a.reserve -= spent;
   if (a.cost != null || a.value === 0) a.cost = (a.cost ?? 0) + spent;
   a.units = Math.round(((a.units || 0) + quantity) * 1e12) / 1e12;
-  a.value += spent;
+  const prices = quotes[lookup(a)]?.rows;
+  const currentPrice = prices?.at(-1)?.value;
+  a.value = currentPrice ? Math.round(a.units * currentPrice) : a.value + spent;
   p.purchases ??= [];
-  p.purchases.push({ assetID: id, order: a.pending, date, quantity, spent, fromReserve });
+  p.purchases.push({
+    assetID: id,
+    name: a.name,
+    code: a.code || '',
+    order: a.pending,
+    date,
+    quantity,
+    spent,
+    price: spent / quantity,
+    fromReserve,
+  });
   delete a.pending;
-  if (last?.date === date) p.history.pop();
-  p.history.push({ date, value: balance(p), paid: (last?.paid ?? priorPaid) + spent });
+  // Brokers can settle orders out of sequence. Preserve later explicit valuations.
+  const prior = p.history.findLast((r) => r.date <= date);
+  const existing = p.history.find((r) => r.date === date);
+  const paid = prior?.paid ?? priorPaid;
+  const addedValue = day => {
+    const price = prices?.findLast(r => r.date <= day)?.value;
+    return price ? Math.round(quantity * price) : spent;
+  };
+  for (const row of p.history) {
+    if (row.date < date) continue;
+    row.paid += spent;
+    if (row.date > date && row.purchase) row.value += addedValue(row.date);
+  }
+  const daily = p.daily?.find((r) => r.date === date);
+  const value =
+    last?.date > date || p.daily?.at(-1)?.date > date
+      ? (existing?.value ?? daily?.value ?? prior?.value ?? 0) + addedValue(date)
+      : balance(p);
+  if (existing) existing.value = value;
+  else p.history.push({ date, value, paid: paid + spent, purchase: true });
+  p.history.sort((x, y) => x.date.localeCompare(y.date));
+  for (const row of p.daily ?? []) {
+    if (row.date < date) continue;
+    row.paid += spent;
+    const pos = row.positions?.find((v) => v.id === id);
+    if (!pos) {
+      row.value += spent;
+      continue;
+    }
+    const before = pos.value;
+    pos.units += quantity;
+    pos.value = pos.price ? Math.round(pos.units * pos.price) : before + spent;
+    row.value += pos.value - before;
+  }
 }
