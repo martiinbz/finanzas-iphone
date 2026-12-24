@@ -1,5 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill';
-import { lookup } from './market.js';
+import { lookup, performance } from './market.js';
 
 // Before this boundary the spreadsheet records only portfolio totals.
 export const openingDay = '2026-12-31';
@@ -18,8 +18,20 @@ export function baseDay(period, end) {
   const day = periodBoundary(period, end);
   return day < openingDay ? openingDay : day;
 }
+export function marketOnly(period, end) {
+  return end <= openingDay && ['1D', '1S', '1M'].includes(period);
+}
 export function positionReturn(portfolio, asset, quote, period, end) {
-  if (end <= openingDay) return { reason: 'Desde 2027' };
+  if (end <= openingDay) {
+    if (quote?.stale || quote?.error) return { reason: 'Sin cotización' };
+    if (marketOnly(period, end)) {
+      const rows = (quote?.rows ?? []).filter((r) => r.date <= end);
+      return performance(asset, rows, period) ?? { reason: 'Sin datos' };
+    }
+    if (!(asset.cost > 0)) return { reason: 'Falta coste' };
+    if (asset.units && lookup(asset) && !quote?.rows?.length) return { reason: 'Sin cotización' };
+    return { value: asset.value, cost: asset.cost };
+  }
   const base = baseDay(period, end);
   const close = portfolio.daily?.find((row) => row.date === base && row.source === 'scheduled');
   const initial = close?.positions.find((p) => p.id === asset.id);

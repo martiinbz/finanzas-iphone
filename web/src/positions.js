@@ -42,6 +42,17 @@ export function updatePositions(portfolio, text) {
       !(['VWCE', 'EMIM'].includes(oldCode) && oldCode === clean(a.name.split(' ')[0]))
     )
       throw Error(a.name + ' ya tiene otro código. Revísalo en Editar activo.');
+    if (clean(previous) === 'COSTE') {
+      if (oldCode !== code || a.units !== units || !/^\d+([.,]\d{1,2})?$/.test(title ?? ''))
+        throw Error('Revisa el código, unidades y coste total de ' + code + '.');
+      const cost = Math.round(Number(title.replace(',', '.')) * 100);
+      if (!(cost > 0 && cost <= 1e12) || (a.cost != null && a.cost !== cost))
+        throw Error('Revisa el coste de ' + code + ' en Editar activo.');
+      changes.push({ id: a.id, previous: a.name, name: a.name, code, units, cost });
+      a.cost = cost;
+      seen.add(code);
+      continue;
+    }
     const name = title || a.name;
     changes.push({ id: a.id, previous: a.name, name, code, units });
     if (oldCode !== code) a.symbol = '';

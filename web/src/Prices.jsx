@@ -2,7 +2,7 @@ import { isPrivate, mask } from './privacy';
 import { unitPrice } from './Daily';
 import { supabase } from './sync';
 import React, { useEffect, useState } from 'react';
-import { openingDay, positionReturn } from './returns';
+import { positionReturn, marketOnly } from './returns';
 import { lookup, positionSeries } from './market';
 import { Graph, Gain } from './Investments';
 import { euro } from './privacy';
@@ -101,15 +101,18 @@ export function Period({ period, change }) {
   );
 }
 export function MarketResult({ asset, quote, period, end, portfolio }) {
-  const result = positionReturn(portfolio,asset,quote,period,end);
-  if (end <= openingDay) return <small>—</small>;
-  if (result.reason) return <small>{result.reason}</small>;
-  return <div className="iv-result"><Gain {...result} label={asset.name} percent /></div>;
+  const result = positionReturn(portfolio, asset, quote, period, end);
+  if (result.reason) return <small title={result.reason}>—</small>;
+  return (
+    <div className="iv-result">
+      <Gain {...result} label={asset.name} percent />
+    </div>
+  );
 }
 export function QuoteDetail({ asset, quote, initial, start, end, close, edit, portfolio }) {
   const [period, change] = useState(initial),
     [copied, mark] = useState('');
-  const result = positionReturn(portfolio,asset,quote,period,end);
+  const result = positionReturn(portfolio, asset, quote, period, end);
   const rows = positionSeries(quote?.rows ?? [], period, start, end);
   const last = rows.at(-1),
     code = asset.code || lookup(asset);
@@ -172,10 +175,12 @@ export function QuoteDetail({ asset, quote, initial, start, end, close, edit, po
           {isPrivate() ? mask : asset.units}
         </div>
       )}
-      <div className="iv-flex">
-        <small>Tu rentabilidad · {period}</small>
-        {result.reason ? <small>{result.reason}</small> : <Gain {...result} label="la posición" percent />}
-      </div>
+      {!marketOnly(period, end) && (
+        <div className="iv-flex">
+          <small>Tu rentabilidad · {period}</small>
+          {result.reason ? <small>{result.reason}</small> : <Gain {...result} label="la posición" percent />}
+        </div>
+      )}
       <button onClick={edit}>Editar activo</button>
     </div>
   );

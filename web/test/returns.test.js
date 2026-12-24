@@ -22,7 +22,7 @@ const book = {
   ],
 };
 test('exclude legacy position gains and use execution cost, including fees', () => {
-  assert.equal(positionReturn(book, asset, quote, 'Máx', '2026-12-31').reason, 'Desde 2027');
+  assert.ok(positionReturn(book, { ...asset, cost: null }, quote, 'Máx', '2026-12-31').reason);
   for (const period of ['Máx', '1A', 'YTD', '1M']) {
     assert.deepEqual(positionReturn(book, asset, quote, period, end), { value: 14400, cost: 12200 });
   }
@@ -55,4 +55,52 @@ test('portfolio keeps spreadsheet result while annual gain starts at prior close
     carriedReturn(rows, close.date, { ...book, history: [{ date: close.date, paid: 8000, value: 9900 }] }),
     { value: 14400, cost: 12100 },
   );
+});
+
+import { updatePositions } from '../src/positions.js';
+test('legacy market changes and broker costs do not leak into opening balances', () => {
+  const p = { ...book, assets: [{ ...asset, cost: null, value: 14400 }] };
+  const { next } = updatePositions(p, 'AAA;12;COSTE;125,50');
+  assert.equal(next.assets[0].cost, 12550);
+  assert.deepEqual(next.history, p.history);
+  assert.throws(() => updatePositions(p, 'AAA;10;COSTE;125'));
+  assert.throws(() => updatePositions(next, 'AAA;12;COSTE;124'));
+  const q = {
+    rows: [
+      { date: '2026-12-21', value: 1000 },
+      { date: '2026-12-22', value: 1200 },
+    ],
+  };
+  for (const period of ['1D', '1S', '1M'])
+    assert.deepEqual(positionReturn(next, next.assets[0], q, period, '2026-12-23'), {
+      value: 14400,
+      cost: 12000,
+    });
+  for (const period of ['1A', 'YTD', 'Máx'])
+    assert.deepEqual(positionReturn(next, next.assets[0], q, period, '2026-12-23'), {
+      value: 14400,
+      cost: 12550,
+    });
+  assert.deepEqual(positionReturn(next, next.assets[0], quote, 'Máx', end), { value: 14400, cost: 12200 });
+});
+
+import { settle } from '../src/portfolio.js';
+import { dailySnapshot } from '../src/daily.js';
+test('year-end order settled in January reconciles total, position and contribution once', () => {
+  const p = {
+    history: [{ date: '2026-01-01', value: 8000, paid: 8000 }],
+    assets: [{ ...asset, units: 10, value: 10000, pending: { date: '2026-12-29', amount: 2200 } }],
+    daily: [structuredClone(close)],
+  };
+  const day = '2027-01-04';
+  settle(p, 'a', day, 2, 2200, false);
+  const quotes = { AAA: { rows: [{ date: day, value: 1100 }] } };
+  p.daily.push(dailySnapshot(p, quotes, day, 'scheduled'));
+  const rows = combinedHistory(p);
+  assert.equal(rows.at(-1).value, 13200);
+  assert.equal(rows.at(-1).paid, 10200);
+  const annual = carriedReturn(rows, close.date, p);
+  assert.deepEqual(annual, { value: 13200, cost: 12200 });
+  assert.deepEqual(positionReturn(p, p.assets[0], quotes.AAA, 'YTD', day), annual);
+  assert.throws(() => settle(p, 'a', day, 2, 2200, false));
 });

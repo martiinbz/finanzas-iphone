@@ -6,7 +6,13 @@ const following = (date) => new Date(Date.parse(date) + 86400000).toISOString().
 export function combinedHistory(p) {
   const rows = new Map((p.daily ?? []).map(({ date, value, paid }) => [date, { date, value, paid }]));
   // An explicit broker valuation always wins over an estimate for the same day.
-  for (const row of p.history) rows.set(row.date, row);
+  const closed = new Set((p.daily ?? []).filter(r => r.source === 'scheduled').map(r => r.date));
+  for (const row of p.history) {
+    // A trade records cash flow at execution, not the closing market price.
+    if (row.purchase && closed.has(row.date)) {
+      rows.get(row.date).paid = row.paid;
+    } else rows.set(row.date, row);
+  }
   return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 export function dailySnapshot(p, quotes, date, source) {

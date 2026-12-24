@@ -1,3 +1,4 @@
+import { euro } from './privacy';
 import React, { useState } from 'react';
 import { updatePositions } from './positions';
 export function Positions({ portfolio, save }) {
@@ -19,7 +20,7 @@ export function Positions({ portfolio, save }) {
       await save(preview.next);
       set('');
       show(null);
-      status('Participaciones guardadas. Se conservan tus objetivos, costes y valoraciones.');
+      status('Posiciones guardadas. Se conservan tus objetivos y valoraciones.');
     } catch (err) {
       show(null);
       status(err.message);
@@ -47,13 +48,12 @@ export function Positions({ portfolio, save }) {
         </label>
         <small>
           Si ya hay un ISIN guardado, basta con el código y las unidades. Para vincularlo por primera vez,
-          añade el nombre actual de tu hoja. El nuevo nombre es opcional.
+          añade el nombre actual de tu hoja. El nuevo nombre es opcional. Para completar un coste vacío usa
+          ISIN;unidades;COSTE;importe total en euros.
         </small>
         {preview?.changes.map((c) => (
           <div key={c.id}>
-            <b>
-              {c.previous} → {c.name}
-            </b>
+            <b>{c.cost ? c.name + ' · Coste ' + euro(c.cost) : c.previous + ' → ' + c.name}</b>
             <br />
             <small>
               {c.code} · {c.units.toLocaleString('es-ES', { maximumFractionDigits: 12 })} unidades

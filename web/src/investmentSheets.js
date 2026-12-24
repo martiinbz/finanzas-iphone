@@ -174,7 +174,7 @@ export async function synchronizeSheet(p, token) {
       const manual = new Map(p.history.map((r) => [r.date,r]));
       next.history = next.history.filter((r) => {
         const saved = manual.get(r.date);
-        if (saved?.purchase && saved.value===r.value && saved.paid===r.paid) r.purchase=true;
+        if (saved?.purchase && (saved.value===r.value || generated.get(r.date)?.value===r.value) && saved.paid===r.paid) r.purchase=true;
         const old = generated.get(r.date);
         return !old || manual.has(r.date) || old.value !== r.value || old.paid !== r.paid;
       });

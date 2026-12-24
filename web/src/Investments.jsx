@@ -1,4 +1,4 @@
-import { openingDay, carriedReturn, periodBoundary, baseDay } from './returns';
+import { openingDay, carriedReturn, periodBoundary } from './returns';
 import { isPrivate, togglePrivacy, mask } from './privacy';
 import { proposedOrder, startBatch, transferPurchase } from './orders';
 import { Daily } from './Daily';
@@ -499,10 +499,7 @@ export function Investments({ ledger, commit, today, quotes }) {
               </small>
             )}
             <div>
-              <div className="iv-flex">
-                <h2>Inversiones</h2>
-                <small>{end <= openingDay ? 'Rentabilidad desde 2027' : baseDay(period,end) === openingDay ? 'Desde enero de 2027' : 'Tu rentabilidad · ' + period}</small>
-              </div>
+              <h2>Inversiones</h2>
               {assets.map((a, i) => (
                 <div className="iv-row" key={a.id}>
                   <button onClick={() => open('detail', i)}>
