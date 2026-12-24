@@ -89,10 +89,11 @@ export function usePrices(assets) {
   }, [keys]);
   return quotes;
 }
-export function Period({ period, change }) {
+export function Period({ period, change, history = false }) {
+  const options = history ? ['1S', '1M', '3M', '1A', 'YTD', 'Máx'] : ['1D', '1S', '1M', '1A', 'YTD', 'Máx'];
   return (
-    <div className="iv-period">
-      {['1D', '1S', '1M', '1A', 'YTD', 'Máx'].map((s) => (
+    <div className="iv-period" role="group" aria-label={history ? "Periodo del histórico" : "Periodo del gráfico"}>
+      {options.map((s) => (
         <button type="button" key={s} aria-pressed={period === s} onClick={() => change(s)}>
           {s}
         </button>

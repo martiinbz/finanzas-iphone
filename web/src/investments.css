@@ -306,3 +306,17 @@ body:has(.iv dialog[open]) {
 .iv dialog footer .primary {
   justify-self: stretch;
 }
+.iv-key span::before {
+  content: '';
+  display: inline-block;
+  width: 23px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-top: 3px solid currentColor;
+}
+.iv-key span + span::before {
+  border-top-style: dotted;
+}
+.iv-key + .iv-period {
+  margin-bottom: 4px;
+}

@@ -28,7 +28,7 @@ export function series(rows, period, end = rows.at(-1)?.date) {
     period === 'YTD'
       ? cutoff.with({ month: 1, day: 1 }).subtract({ days: 1 })
       : cutoff.subtract(
-          { '1D': { days: 1 }, '1S': { days: 7 }, '1M': { months: 1 }, '1A': { years: 1 } }[period],
+          { '1D': { days: 1 }, '1S': { days: 7 }, '1M': { months: 1 }, '3M': { months: 3 }, '1A': { years: 1 } }[period],
         );
   const i = points.findLastIndex((r) => r.date <= start.toString());
   if (i < 0) return points;

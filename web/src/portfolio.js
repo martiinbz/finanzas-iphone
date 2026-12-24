@@ -113,3 +113,22 @@ export function settle(p, id, date, quantity, spent, fromReserve, priorPaid = 0,
     row.value += pos.value - before;
   }
 }
+
+// Each point uses the same contribution basis as the headline at that date.
+export function performanceCurve(rows, result, { entire, carried, percent }) {
+  if (!result || !rows.length) return [];
+  const last = rows.at(-1);
+  const points = [];
+  for (const [i, row] of rows.entries()) {
+    let point;
+    if (row === last) point = result;
+    else if (entire) point = { value: row.value, cost: row.paid };
+    else if (!i) point = { value: row.value, cost: row.value };
+    else if (carried) point = { value: row.value, cost: result.cost - (last.paid - row.paid) };
+    else point = periodResult(rows.slice(0, i + 1), 'interval', row.value);
+    if (!point || (percent && !(point.cost > 0))) continue;
+    const gain = point.value - point.cost;
+    points.push({ date: row.date, value: percent ? (100 * gain) / point.cost : gain });
+  }
+  return points;
+}

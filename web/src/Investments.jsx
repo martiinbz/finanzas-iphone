@@ -6,7 +6,7 @@ import { combinedHistory } from './daily';
 import { Positions } from './Positions.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Reserve, OrderFields, PlanFields, ValuationFields } from './OrderPanel';
-import { whole, settle, periodResult, accrue } from './portfolio';
+import { whole, settle, periodResult, performanceCurve, accrue } from './portfolio';
 import { X, Plus, Bitcoin, Globe2, Mountain, Coins, ChartColumn, Layers, Settings2 } from 'lucide-react';
 import { euro } from './privacy';
 import { amount, balance, check, distribute, empty, sum, windowRows } from './investments';
@@ -18,8 +18,9 @@ import { lookup, revalue, estimateSeries, series, positionStart, coversInception
 const colors = ['#8bcaff', '#c8b5ff', '#6ee0bf', '#f5d16e', '#ff9e50', '#fa9db5'];
 const pct = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ' %';
 const dateText = (d) => d.split('-').reverse().join('/');
-export function Gain({ value, cost, percent = false, label }) {
-  const [relative, toggle] = useState(percent);
+export function Gain({ value, cost, percent = false, label, onPercent }) {
+  const [local, toggle] = useState(percent);
+  const relative = onPercent ? percent : local;
   if (cost == null) return <small>Falta coste</small>;
   const diff = value - cost;
   const hidden = isPrivate();
@@ -30,18 +31,19 @@ export function Gain({ value, cost, percent = false, label }) {
       disabled={hidden}
       aria-label={hidden ? 'Rentabilidad de ' + label + ' ' + (diff < 0 ? 'menos ' : '') + result : 'Cambiar resultado de ' + label + ' entre euros y porcentaje'}
       style={{ color: diff < 0 ? 'var(--red)' : diff > 0 ? 'var(--green)' : 'var(--muted)' }}
-      onClick={() => toggle(!relative)}
+      onClick={() => (onPercent ?? toggle)(!relative)}
     >
       {diff < 0 ? '▼ ' : diff > 0 ? '▲ ' : ''}
       {result}
     </button>
   );
 }
-export function Graph({ rows, both = false }) {
+export function Graph({ rows, both = false, metric }) {
   const [index, select] = useState(null);
   if (rows.length < 2) return <p className="iv-empty">Faltan valoraciones para trazar este periodo.</p>;
   const keys = both ? ['value', 'paid'] : ['value'],
     values = rows.flatMap((r) => keys.map((k) => r[k]));
+  if (metric) values.push(0);
   const min = Math.min(...values),
     range = Math.max(...values) - min;
   const time = (r) => Date.parse(r.date),
@@ -59,23 +61,22 @@ export function Graph({ rows, both = false }) {
     <div className="iv-graph">
       <svg
         viewBox="0 0 360 160"
-        aria-label={both ? 'Valor y aportaciones' : 'Valor de cartera'}
+        aria-label={both ? 'Valor y aportaciones' : metric || 'Cotización'}
         onPointerMove={move}
         onPointerDown={move}
         onPointerLeave={() => select(null)}
         onPointerCancel={() => select(null)}
       >
-        <path d={'M0 ' + y(rows[0].value) + 'h360'} stroke="var(--border)" strokeDasharray="2 4" />
-        {keys
-          .slice()
-          .reverse()
-          .map((k) => (
+        {!both && <path d={'M0 ' + y(metric ? 0 : rows[0].value) + 'h360'} stroke="var(--border)" strokeDasharray="2 4" />}
+        {keys.map((k) => (
             <g key={k} style={{ color: k === 'paid' ? 'var(--blue)' : both ? 'var(--green)' : 'var(--ink)' }}>
               <polyline
                 fill="none"
                 stroke="currentColor"
                 strokeLinejoin="round"
-                strokeWidth="2.6"
+                strokeWidth={k === 'paid' ? 2.2 : 2.6}
+                strokeLinecap="round"
+                strokeDasharray={k === 'paid' ? '0.5 5' : undefined}
                 points={rows.map((r) => x(r) + ',' + y(r[k])).join(' ')}
               />
               <circle cx={x(selected)} cy={y(selected[k])} r="4" fill="currentColor" />
@@ -84,7 +85,7 @@ export function Graph({ rows, both = false }) {
       </svg>
       <div className="iv-flex">
         <small>{dateText(selected.date)}</small>
-        <b style={{ color: both ? 'var(--green)' : undefined }}>{euro(selected.value)}</b>
+        <b style={{ color: both ? 'var(--green)' : undefined }}>{metric === 'Rentabilidad' ? pct(selected.value) : euro(selected.value)}</b>
         {both && <b style={{ color: 'var(--blue)' }}>{euro(selected.paid)}</b>}
       </div>
     </div>
@@ -241,6 +242,8 @@ export function Investments({ ledger, commit, today, quotes }) {
   const startFor = asset => positionStart(asset, raw.purchases, first);
   const [second, page] = useState(new URLSearchParams(location.search).has('aportaciones')),
     [period, range] = useState('Máx'),
+    [historyPeriod, setHistoryPeriod] = useState('Máx'),
+    [percentage, setPercentage] = useState(true),
     [edit, setEdit] = useState(null),
     [error, fail] = useState('');
   const dialog = useRef();
@@ -397,6 +400,10 @@ export function Investments({ ledger, commit, today, quotes }) {
   const result = carried ? (ready && recorded.at(-1)?.date === end ? carriedReturn(recorded,boundary,raw) : null) : entire && (!last || (different && !live))
     ? null
     : periodResult(chartRows, entire ? 'Máx' : period, total);
+  const percent = isPrivate() || percentage;
+  const metric = percent ? 'Rentabilidad' : 'Beneficio acumulado';
+  const curve = performanceCurve(chartRows, result, { entire, carried, percent });
+  const historical = series(plotted, historyPeriod, end);
   const input = (key, label, value, optional = false) => (
     <label key={key}>
       {label}
@@ -476,7 +483,7 @@ export function Investments({ ledger, commit, today, quotes }) {
               <small>Valor de la cartera</small>
               <div className="iv-flex iv-total">
                 <strong>{euro(total)}</strong>
-                {result ? <Gain {...result} label="la cartera" /> : <small>Sin datos</small>}
+                {result ? <Gain {...result} label="la cartera" percent={percentage} onPercent={setPercentage} /> : <small>Sin datos</small>}
               </div>
               <small>
                 {!result
@@ -491,7 +498,7 @@ export function Investments({ ledger, commit, today, quotes }) {
               </small>
             </div>
             <Period period={period} change={range} />
-            <Graph key={period} rows={chartRows} />
+            <Graph key={period + metric} rows={curve} metric={metric} />
             {simulated.length >= 2 && (
               <small>
                 Simulación con las unidades actuales durante todo el periodo. El histórico registrado se
@@ -523,9 +530,10 @@ export function Investments({ ledger, commit, today, quotes }) {
             <div>
               <h2>Evolución histórica</h2>
               <div className="iv-key">
-                <span>● Cartera</span> <span>● Aportaciones</span>
+                <span>Cartera</span> <span>Aportaciones</span>
               </div>
-              <Graph rows={rows} both />
+              <Period history period={historyPeriod} change={setHistoryPeriod} />
+              <Graph key={historyPeriod} rows={historical} both />
               <Daily daily={raw.daily} />
             </div>
           </>
