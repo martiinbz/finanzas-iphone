@@ -12,11 +12,11 @@ function reminderDay(day) {
 export function reminder(day, portfolio) {
   const month = day.slice(0, 7);
   const last = !day.endsWith('-26');
-  if (!portfolio?.assets?.length || !reminderDay(day)) return null;
+  if (!portfolio?.assets?.some((a) => a.inPlan !== false) || !reminderDay(day)) return null;
   const thisMonth = (date) => date?.slice(0, 7) === month;
   if (
     portfolio.assets.some((a) => thisMonth(a.pending?.date)) ||
-    portfolio.purchases?.some((p) => thisMonth(p.date) || thisMonth(p.order?.date))
+    portfolio.purchases?.some((p) => !p.independent && (thisMonth(p.date) || thisMonth(p.order?.date)))
   )
     return null;
   return {

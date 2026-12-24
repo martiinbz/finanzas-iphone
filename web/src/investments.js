@@ -42,7 +42,14 @@ export function check(p) {
   return p;
 }
 // Distribute only positive deficits, assigning rounding remainders deterministically.
+export const inPlan = (a) => a.inPlan !== false;
 export function distribute(p) {
+  if (p.assets.some((a) => !inPlan(a))) {
+    const included = p.assets.filter(inPlan);
+    const amounts = distribute({ ...p, assets: included });
+    let i = 0;
+    return amounts && p.assets.map((a) => (inPlan(a) ? amounts[i++] : 0));
+  }
   if (sum(p.assets.map((a) => a.target)) !== 10000) return null;
   const future = balance(p) + p.budget;
   const deficits = p.assets.map((a) => Math.max(0, (future * a.target) / 10000 - a.value));

@@ -23,7 +23,7 @@ export function tables(p) {
       headers[0],
       ...p.assets.map((a) => [
         a.name,
-        a.target / 100,
+        a.inPlan === false ? (a.stock ? 'Acción independiente' : 'Fuera del plan') : a.target / 100,
         a.value / 100,
         a.cost == null ? '' : a.cost / 100,
         a.code,
@@ -48,7 +48,9 @@ export function parseTables(data) {
     symbol: String(symbol || ''),
     units: Number(units || 0),
     name: String(name || '').trim(),
-    target: amount(target),
+    ...(['Acción independiente', 'Fuera del plan'].includes(target)
+      ? { inPlan: false, stock: target === 'Acción independiente', target: 0 }
+      : { target: amount(target) }),
     value: amount(value),
     cost: cost == null || cost === '' ? null : amount(cost),
     code: String(code || ''),
@@ -129,7 +131,23 @@ export async function synchronizeSheet(p, token) {
     x.spent / 100 / x.quantity,
     x.order.date,
     x.transferID ? 'Sí' : 'No',
+    'Compra',
+    x.independent ? 'Fuera del plan' : 'Plan',
   ]);
+  for (const x of p.payouts ?? [])
+    purchases.push([
+      x.date,
+      x.name,
+      x.code || '',
+      x.amount / 100,
+      x.quantity || '',
+      x.quantity ? x.amount / 100 / x.quantity : '',
+      '',
+      x.transferID ? 'Sí' : 'No',
+      x.kind === 'sale' ? 'Venta' : 'Dividendo',
+      x.independent ? 'Fuera del plan' : 'Plan',
+    ]);
+  purchases.sort((a, b) => a[0].localeCompare(b[0]));
   const purchaseHash = purchases.length ? await fingerprint(purchases) : undefined;
   let purchaseTab = p.sheet?.purchaseTab;
   let id = p.sheet?.id;
@@ -171,17 +189,25 @@ export async function synchronizeSheet(p, token) {
       const next = parseTables(remote);
       // Preserve source metadata. A changed row in Sheets is an explicit manual correction.
       const generated = new Map((p.daily ?? []).map((r) => [r.date, r]));
-      const manual = new Map(p.history.map((r) => [r.date,r]));
+      const manual = new Map(p.history.map((r) => [r.date, r]));
       next.history = next.history.filter((r) => {
         const saved = manual.get(r.date);
-        if (saved?.purchase && (saved.value===r.value || generated.get(r.date)?.value===r.value) && saved.paid===r.paid) r.purchase=true;
+        if (
+          saved?.purchase &&
+          (saved.value === r.value || generated.get(r.date)?.value === r.value) &&
+          saved.paid === r.paid
+        )
+          r.purchase = true;
         const old = generated.get(r.date);
         return !old || manual.has(r.date) || old.value !== r.value || old.paid !== r.paid;
       });
       // A sheet edit must not erase app-only order state or reserve scheduling.
       for (const a of next.assets) {
         const previous = p.assets.find((old) => old.id === a.id);
-        if (previous) Object.assign(a, { ...previous, ...a });
+        if (previous) {
+          if (previous.inPlan === false && a.inPlan == null) a.inPlan = true;
+          Object.assign(a, { ...previous, ...a });
+        }
       }
       if (
         p.assets.some(
@@ -232,6 +258,8 @@ export async function synchronizeSheet(p, token) {
         'Precio EUR',
         'Orden',
         'Transferencia',
+        'Operación',
+        'Plan',
       ],
       ...purchases,
     ]);

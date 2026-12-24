@@ -92,7 +92,11 @@ export function usePrices(assets) {
 export function Period({ period, change, history = false }) {
   const options = history ? ['1S', '1M', '3M', '1A', 'YTD', 'Máx'] : ['1D', '1S', '1M', '1A', 'YTD', 'Máx'];
   return (
-    <div className="iv-period" role="group" aria-label={history ? "Periodo del histórico" : "Periodo del gráfico"}>
+    <div
+      className="iv-period"
+      role="group"
+      aria-label={history ? 'Periodo del histórico' : 'Periodo del gráfico'}
+    >
       {options.map((s) => (
         <button type="button" key={s} aria-pressed={period === s} onClick={() => change(s)}>
           {s}
@@ -110,11 +114,20 @@ export function MarketResult({ asset, quote, period, end, portfolio }) {
     </div>
   );
 }
-export function QuoteDetail({ asset, quote, initial, start, end, close, edit, portfolio }) {
+export function QuoteDetail({ asset, quote, initial, start, end, close, edit, portfolio, transaction }) {
   const [period, change] = useState(initial),
     [copied, mark] = useState('');
   const result = positionReturn(portfolio, asset, quote, period, end);
-  const rows = positionSeries(quote?.rows ?? [], period, start, end);
+  const rows = positionSeries(
+    quote?.rows ?? [],
+    period,
+    asset.stock && !asset.units ? quote?.rows?.[0]?.date : start,
+    end,
+  );
+  const transactions = [...(portfolio.purchases ?? []), ...(portfolio.payouts ?? [])]
+    .filter((x) => x.assetID === asset.id)
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date));
   const last = rows.at(-1),
     code = asset.code || lookup(asset);
   return (
@@ -181,6 +194,47 @@ export function QuoteDetail({ asset, quote, initial, start, end, close, edit, po
           <small>Tu rentabilidad · {period}</small>
           {result.reason ? <small>{result.reason}</small> : <Gain {...result} label="la posición" percent />}
         </div>
+      )}
+      {(asset.stock || asset.inPlan === false) && (
+        <>
+          {asset.units > 0 && asset.cost != null && (
+            <div className="iv-flex">
+              <small>Precio medio de compra</small>
+              <b>{unitPrice(asset.cost / asset.units)}</b>
+            </div>
+          )}
+          {quote?.originalCurrency === 'USD' && <small>Cotización convertida de USD a EUR</small>}
+          <div className="iv-trades">
+            <button type="button" className="primary" onClick={() => transaction('buy')}>
+              Comprar
+            </button>
+            <button type="button" disabled={!asset.units} onClick={() => transaction('sale')}>
+              Vender
+            </button>
+            <button type="button" disabled={!asset.units} onClick={() => transaction('dividend')}>
+              Dividendo
+            </button>
+          </div>
+          {!!transactions.length && (
+            <details>
+              <summary>Operaciones ({transactions.length})</summary>
+              {transactions.map((t, i) => (
+                <div className="iv-flex" key={t.id ?? i}>
+                  <div>
+                    {t.kind === 'sale' ? 'Venta' : t.kind === 'dividend' ? 'Dividendo' : 'Compra'}
+                    <small style={{ display: 'block' }}>
+                      {t.date.split('-').reverse().join('/')}
+                      {!isPrivate() && t.quantity
+                        ? ' · ' + t.quantity.toLocaleString('es-ES', { maximumFractionDigits: 12 }) + ' uds.'
+                        : ''}
+                    </small>
+                  </div>
+                  <b>{euro(t.amount ?? t.spent)}</b>
+                </div>
+              ))}
+            </details>
+          )}
+        </>
       )}
       <button onClick={edit}>Editar activo</button>
     </div>

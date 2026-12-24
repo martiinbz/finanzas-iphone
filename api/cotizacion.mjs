@@ -34,16 +34,21 @@ async function history(code, signal, short) {
       (a, b) => Number(/\.(DE|F|AS|MI|PA|MC)$/.test(b)) - Number(/\.(DE|F|AS|MI|PA|MC)$/.test(a)),
     );
   }
+  let usd;
   for (const symbol of candidates.slice(0, 4)) {
     const end = Math.floor(Date.now() / 1000);
     const data = await yahoo(
       'v8/finance/chart/' +
         symbol +
-        (short ? '?range=5d&interval=1d' : '?period1=0&period2=' + end + '&interval=1d'),
+        (short
+          ? '?range=5d&interval=1d'
+          : !known.has(code)
+            ? '?range=5y&interval=1d'
+            : '?period1=0&period2=' + end + '&interval=1d'),
       signal,
     ).catch(() => null);
     const item = data?.chart?.result?.[0];
-    if (item?.meta?.currency !== 'EUR') continue;
+    if (!['EUR', 'USD'].includes(item?.meta?.currency)) continue;
     const prices = item.indicators?.quote?.[0]?.close ?? [];
     const daily = new Map();
     const format = new Intl.DateTimeFormat('sv-SE', { timeZone: item.meta.exchangeTimezoneName || 'UTC' });
@@ -52,15 +57,40 @@ async function history(code, signal, short) {
       if (Number.isFinite(price) && price > 0)
         daily.set(format.format(t * 1000), Math.round(price * 1e6) / 1e4);
     }
-    if (daily.size)
-      return {
-        symbol,
-        name: item.meta.longName || item.meta.shortName || symbol,
-        currency: 'EUR',
-        rows: [...daily].map(([date, value]) => ({ date, value })),
-      };
+    if (!daily.size) continue;
+    if (item.meta.currency === 'USD') {
+      usd ??= { symbol, name: item.meta.longName || item.meta.shortName || symbol, daily };
+      continue;
+    }
+    return {
+      symbol,
+      name: item.meta.longName || item.meta.shortName || symbol,
+      currency: 'EUR',
+      rows: [...daily].map(([date, value]) => ({ date, value })),
+    };
   }
-  return null;
+  if (!usd) return null;
+  const fx = await yahoo(
+    'v8/finance/chart/EURUSD=X?' + (short ? 'range=1mo' : 'range=5y') + '&interval=1d',
+    signal,
+  );
+  const rates = fx?.chart?.result?.[0];
+  if (rates?.meta?.currency !== 'USD') return null;
+  const values = rates.indicators?.quote?.[0]?.close ?? [];
+  const dates = new Intl.DateTimeFormat('sv-SE', { timeZone: rates.meta.exchangeTimezoneName || 'UTC' });
+  const validRates = (rates.timestamp ?? []).flatMap((t, i) =>
+    Number.isFinite(values[i]) && values[i] > 0 ? [{ date: dates.format(t * 1000), rate: values[i] }] : [],
+  );
+  const rows = [];
+  let i = -1;
+  for (const [date, price] of usd.daily) {
+    while (i + 1 < validRates.length && validRates[i + 1].date <= date) i++;
+    if (i < 0 || Date.parse(date) - Date.parse(validRates[i].date) > 7 * 86400000) continue;
+    rows.push({ date, value: Math.round((price / validRates[i].rate) * 1e4) / 1e4 });
+  }
+  return rows.at(-1)?.date === [...usd.daily.keys()].at(-1)
+    ? { symbol: usd.symbol, name: usd.name, currency: 'EUR', originalCurrency: 'USD', rows }
+    : null;
 }
 export async function quote(code, signal, short = false) {
   const [base, extra] = await Promise.all([

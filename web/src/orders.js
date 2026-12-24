@@ -1,7 +1,9 @@
+import { inPlan } from './investments.js';
 import { instant } from './core.js';
 import { unitPrice, whole } from './portfolio.js';
 
 export function proposedOrder(a, plan, quotes) {
+  if (!inPlan(a)) return 0;
   if (!whole(a)) return plan || 0;
   const price = unitPrice(a, quotes);
   const funds = a.autoReserve ? a.reserve : a.reserve + (plan || 0);
@@ -10,10 +12,10 @@ export function proposedOrder(a, plan, quotes) {
 
 export function startBatch(p, amounts, date) {
   if (p.assets.some((a) => a.pending)) throw Error('Resuelve primero la orden pendiente.');
-  if (!amounts.some((x) => x > 0)) throw Error('Indica al menos un importe.');
+  if (!amounts.some((x, i) => x > 0 && inPlan(p.assets[i]))) throw Error('Indica al menos un importe.');
   const batch = crypto.randomUUID();
   p.assets.forEach((a, i) => {
-    if (amounts[i] > 0) a.pending = { amount: amounts[i], date, batch };
+    if (inPlan(a) && amounts[i] > 0) a.pending = { amount: amounts[i], date, batch };
   });
 }
 
@@ -40,14 +42,18 @@ export function transferPurchase(ledger, purchase, source) {
     ledger.portfolioAccountID = target.id;
   }
   purchase.transferID = crypto.randomUUID();
+  const payout = purchase.kind === 'sale' || purchase.kind === 'dividend';
   ledger.entries.push({
     id: purchase.transferID,
     kind: 'transfer',
     date,
-    amount: purchase.spent,
-    accountID: source,
-    destinationAccountID: target.id,
-    concept: 'Compra · ' + purchase.name,
+    amount: payout ? purchase.amount : purchase.spent,
+    accountID: payout ? target.id : source,
+    destinationAccountID: payout ? source : target.id,
+    concept:
+      (purchase.kind === 'sale' ? 'Venta' : purchase.kind === 'dividend' ? 'Dividendo' : 'Compra') +
+      ' · ' +
+      purchase.name,
     note: '',
   });
 }

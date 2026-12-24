@@ -22,11 +22,17 @@ export function marketOnly(period, end) {
   return end <= openingDay && ['1D', '1S', '1M'].includes(period);
 }
 export function positionReturn(portfolio, asset, quote, period, end) {
+  const payouts = (portfolio.payouts ?? []).filter((x) => x.assetID === asset.id && x.date <= end);
   if (end <= openingDay) {
     if (quote?.stale || quote?.error) return { reason: 'Sin cotización' };
     if (marketOnly(period, end)) {
       const rows = (quote?.rows ?? []).filter((r) => r.date <= end);
       return performance(asset, rows, period) ?? { reason: 'Sin datos' };
+    }
+    if (payouts.length && asset.cost != null && payouts.every((x) => x.basis != null)) {
+      const cost = payouts.reduce((sum, x) => sum + x.basis, asset.cost);
+      const value = payouts.reduce((sum, x) => sum + x.amount, asset.value);
+      return cost ? { cost, value } : { reason: 'Falta coste' };
     }
     if (!(asset.cost > 0)) return { reason: 'Falta coste' };
     if (asset.units && lookup(asset) && !quote?.rows?.length) return { reason: 'Sin cotización' };
@@ -36,13 +42,19 @@ export function positionReturn(portfolio, asset, quote, period, end) {
   const close = portfolio.daily?.find((row) => row.date === base && row.source === 'scheduled');
   const initial = close?.positions.find((p) => p.id === asset.id);
   const price = quote?.rows?.findLast((r) => r.date <= end);
-  if (!asset.units || !price?.value || quote.stale || quote.error) return { reason: 'Sin cotización' };
+  const paidOut = payouts.filter((x) => x.date > base);
+  if (asset.units && (!price?.value || quote.stale || quote.error)) return { reason: 'Sin cotización' };
   const orders = (portfolio.purchases ?? []).filter(
     (p) => p.assetID === asset.id && p.date > base && p.date <= end,
   );
-  const units = orders.reduce((sum, p) => sum + p.quantity, initial?.units ?? 0);
+  const units =
+    orders.reduce((sum, p) => sum + p.quantity, initial?.units ?? 0) -
+    paidOut.reduce((n, x) => n + x.quantity, 0);
   if (!initial && !orders.length) return { reason: 'Falta cierre' };
-  if (initial?.units && (!initial.price || !initial.asOf || initial.asOf > base || price.date < initial.asOf))
+  if (
+    initial?.units &&
+    (!initial.price || !initial.asOf || initial.asOf > base || (asset.units && price.date < initial.asOf))
+  )
     return { reason: 'Falta precio' };
   const code = (asset.code || lookup(asset)).toUpperCase();
   if (
@@ -54,7 +66,10 @@ export function positionReturn(portfolio, asset, quote, period, end) {
   // Opening value already includes every gain or loss through the preceding close.
   const cost = orders.reduce((sum, p) => sum + p.spent, initial?.value ?? 0);
   if (!(cost > 0)) return { reason: 'Falta coste' };
-  return { value: Math.round(asset.units * price.value), cost };
+  return {
+    value: Math.round(asset.units * (price?.value ?? 0)) + paidOut.reduce((n, x) => n + x.amount, 0),
+    cost,
+  };
 }
 
 // Total paid in the sheet is cumulative. Only its change is a new contribution.

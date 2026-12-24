@@ -43,7 +43,7 @@ export function unitPrice(a, quotes) {
   return Math.round(quotes[lookup(a)]?.rows?.at(-1)?.value || a.unitPrice || 0);
 }
 export function accrue(a, month, amount) {
-  if (!whole(a) || !a.autoReserve || a.reserveMonth >= month || !amount) return a;
+  if (a.inPlan === false || !whole(a) || !a.autoReserve || a.reserveMonth >= month || !amount) return a;
   return { ...a, reserve: a.reserve + amount, reserveMonth: month, reserveAdded: amount };
 }
 export function settle(p, id, date, quantity, spent, fromReserve, priorPaid = 0, quotes = {}) {
@@ -68,6 +68,7 @@ export function settle(p, id, date, quantity, spent, fromReserve, priorPaid = 0,
   p.purchases ??= [];
   p.purchases.push({
     assetID: id,
+    independent: a.inPlan === false,
     name: a.name,
     code: a.code || '',
     order: a.pending,
@@ -82,8 +83,8 @@ export function settle(p, id, date, quantity, spent, fromReserve, priorPaid = 0,
   const prior = p.history.findLast((r) => r.date <= date);
   const existing = p.history.find((r) => r.date === date);
   const paid = prior?.paid ?? priorPaid;
-  const addedValue = day => {
-    const price = prices?.findLast(r => r.date <= day)?.value;
+  const addedValue = (day) => {
+    const price = prices?.findLast((r) => r.date <= day)?.value;
     return price ? Math.round(quantity * price) : spent;
   };
   for (const row of p.history) {
