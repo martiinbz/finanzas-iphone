@@ -1,3 +1,4 @@
+import { decimalInput, unitsInput, decimalValue, previewCents } from './decimalInput';
 import { isPrivate } from './privacy';
 import React, { useState } from 'react';
 import { lookup } from './market';
@@ -54,7 +55,7 @@ export function Reserve({ asset: a, amount, month, quotes, change, edit }) {
 }
 export function OrderFields({ asset: a, today, input, last }) {
   const [quantity, setQuantity] = useState(''),
-    [paid, setPaid] = useState(String((a.pending?.amount ?? 0) / 100));
+    [paid, setPaid] = useState(String((a.pending?.amount ?? 0) / 100).replace('.', ','));
   if (!a.pending) return null;
   return (
     <>
@@ -69,10 +70,7 @@ export function OrderFields({ asset: a, today, input, last }) {
         Unidades recibidas
         <input
           required
-          type="number"
-          step={whole(a) ? 1 : 'any'}
-          inputMode="decimal"
-          min="0"
+          {...unitsInput(whole(a))}
           name="quantity"
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
@@ -82,18 +80,19 @@ export function OrderFields({ asset: a, today, input, last }) {
         Total cobrado con comisiones (€)
         <input
           required
-          type="number"
-          step=".01"
-          min=".01"
+          {...decimalInput}
           name="spent"
-          inputMode="decimal"
           value={paid}
           onChange={(e) => setPaid(e.target.value)}
         />
       </label>
-      {+quantity > 0 && +paid > 0 && (
+      {decimalValue(quantity) > 0 && decimalValue(paid) > 0 && (
         <b>
-          Coste por unidad · {(+paid / +quantity).toLocaleString('es-ES', { maximumFractionDigits: 6 })} €
+          Coste por unidad ·{' '}
+          {(decimalValue(paid) / decimalValue(quantity)).toLocaleString('es-ES', {
+            maximumFractionDigits: 6,
+          })}{' '}
+          €
         </b>
       )}
       {a.reserve > 0 && (
@@ -124,9 +123,7 @@ export function PlanFields({ assets, budget, input }) {
       <div
         className="iv-inputs"
         onChange={(e) =>
-          set(
-            [...e.currentTarget.querySelectorAll('input')].reduce((n, i) => n + Math.round(100 * i.value), 0),
-          )
+          set([...e.currentTarget.querySelectorAll('input')].reduce((n, i) => n + previewCents(i.value), 0))
         }
       >
         {assets.map((a, i) => input('t' + i, a.name + ' (%)', a.target))}
@@ -147,7 +144,7 @@ export function ValuationFields({ assets, input }) {
         className="iv-inputs"
         onChange={(e) =>
           setValue(
-            [...e.currentTarget.querySelectorAll('input')].reduce((n, i) => n + Math.round(100 * i.value), 0),
+            [...e.currentTarget.querySelectorAll('input')].reduce((n, i) => n + previewCents(i.value), 0),
           )
         }
       >

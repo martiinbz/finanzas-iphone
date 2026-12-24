@@ -1,3 +1,4 @@
+import { decimalInput, unitsInput, decimalValue, previewCents } from './decimalInput';
 import { trade, withPayouts } from './shares';
 import { openingDay, carriedReturn, periodBoundary } from './returns';
 import { isPrivate, togglePrivacy, mask } from './privacy';
@@ -349,7 +350,7 @@ export function Investments({ ledger, commit, today, quotes }) {
           next.assets[edit.i],
           edit.kind,
           get('date'),
-          Number(get('quantity')),
+          decimalValue(get('quantity')),
           n('cash'),
           quotes,
           last ? 0 : n('priorPaid'),
@@ -370,7 +371,7 @@ export function Investments({ ledger, commit, today, quotes }) {
           next,
           target.id,
           get('date'),
-          Number(get('quantity')),
+          decimalValue(get('quantity')),
           n('spent'),
           data.has('useReserve'),
           last ? 0 : n('priorPaid'),
@@ -392,9 +393,10 @@ export function Investments({ ledger, commit, today, quotes }) {
           whole: data.has('whole') || (!assets[edit.i] && whole({ code: get('code'), name: get('name') })),
           id: assets[edit.i]?.id ?? crypto.randomUUID(),
           name: get('name'),
-          code: get('code').toUpperCase(),
-          symbol: get('symbol').toUpperCase(),
-          units: stock && assets[edit.i] ? assets[edit.i].units : get('units') ? Number(get('units')) : 0,
+          code: get('code').replace(/^\$/, '').toUpperCase(),
+          symbol: get('symbol').replace(/^\$/, '').toUpperCase(),
+          units:
+            stock && assets[edit.i] ? assets[edit.i].units : get('units') ? decimalValue(get('units')) : 0,
           value: stock && assets[edit.i] ? assets[edit.i].value : n('value'),
           inPlan: included,
           stock,
@@ -504,13 +506,10 @@ export function Investments({ ledger, commit, today, quotes }) {
     <label key={key}>
       {label}
       <input
-        type="number"
-        step="0.01"
-        min="0"
-        inputMode="decimal"
+        {...decimalInput}
         name={key}
         required={!optional}
-        defaultValue={value == null ? '' : value / 100}
+        defaultValue={value == null ? '' : String(value / 100).replace('.', ',')}
       />
     </label>
   );
@@ -852,14 +851,7 @@ export function Investments({ ledger, commit, today, quotes }) {
                   {edit.kind !== 'dividend' && (
                     <label>
                       Acciones
-                      <input
-                        type="number"
-                        step={whole(a) ? 1 : 'any'}
-                        inputMode="decimal"
-                        min="0"
-                        name="quantity"
-                        required
-                      />
+                      <input {...unitsInput(whole(a))} name="quantity" required />
                     </label>
                   )}
                   {input(
@@ -975,11 +967,13 @@ export function Investments({ ledger, commit, today, quotes }) {
                         {stock ? 'Número de acciones' : 'Participaciones o unidades (opcional)'}
                         <input
                           name="units"
-                          type="number"
-                          step="any"
-                          min="0"
-                          inputMode="decimal"
-                          defaultValue={a?.units || ''}
+                          {...unitsInput()}
+                          defaultValue={
+                            a?.units?.toLocaleString('es-ES', {
+                              useGrouping: false,
+                              maximumFractionDigits: 20,
+                            }) || ''
+                          }
                         />
                       </label>
                       <small>
@@ -1099,7 +1093,7 @@ function Funding({ ledger, incoming = false }) {
 
 function BatchAmounts({ assets, plan, quotes }) {
   const [values, setValues] = useState(() =>
-    assets.map((a, i) => String(proposedOrder(a, plan?.[i], quotes) / 100)),
+    assets.map((a, i) => String(proposedOrder(a, plan?.[i], quotes) / 100).replace('.', ',')),
   );
   return (
     <div className="iv-inputs">
@@ -1107,10 +1101,7 @@ function BatchAmounts({ assets, plan, quotes }) {
         <label key={a.id}>
           {a.name} (€)
           <input
-            type="number"
-            step=".01"
-            inputMode="decimal"
-            min="0"
+            {...decimalInput}
             required
             name={'amount' + i}
             value={values[i]}
@@ -1120,7 +1111,7 @@ function BatchAmounts({ assets, plan, quotes }) {
       ))}
       <div className="iv-flex">
         <b>Total solicitado</b>
-        <b>{euro(sum(values.map((v) => Math.round(Number(v) * 100))))}</b>
+        <b>{euro(sum(values.map(previewCents)))}</b>
       </div>
     </div>
   );
